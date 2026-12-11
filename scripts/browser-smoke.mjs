@@ -25,6 +25,10 @@ try {
   await page.screenshot({ path: 'artifacts/mobile-flight.png', fullPage: true });
   await page.getByRole('button', { name: 'Pause Game' }).click();
   await page.getByRole('button', { name: /RESUME FLIGHT/i }).waitFor({ timeout: 10000 });
+  // Flight controls must be fully unmounted, not merely translucent behind the modal.
+  if (await page.getByRole('button', { name: 'Pause Game' }).count() !== 0) {
+    throw new Error('Ghost flight controls remained mounted under pause modal.');
+  }
   await page.screenshot({ path: 'artifacts/mobile-pause.png', fullPage: true });
   await page.getByRole('button', { name: /RESUME FLIGHT/i }).click();
   await page.getByRole('button', { name: 'Pause Game' }).waitFor({ timeout: 10000 });
