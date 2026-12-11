@@ -16,6 +16,7 @@ import type {
   GameMode,
   HudTelemetry,
   LiveryId,
+  MapSpec,
   MenuView,
   PlayerProfile,
   PlayMode,
@@ -108,6 +109,8 @@ export class HyperdriveEngine {
   private railMat: THREE.MeshBasicMaterial;
   private archMat: THREE.MeshBasicMaterial;
   private envArches: THREE.Mesh[] = [];
+  private biomeProps = new THREE.Group();
+  private activePropSector: string | null = null;
   private dysonCore: THREE.Mesh;
   private dysonRing: THREE.Mesh;
   private starGeo: THREE.BufferGeometry;
@@ -332,6 +335,8 @@ export class HyperdriveEngine {
     this.dysonRing.rotation.x = Math.PI / 3;
     dysonGroup.add(this.dysonCore, this.dysonRing);
     this.scene.add(dysonGroup);
+    // Unique, recycled sector-specific structures are added on first render.
+    this.scene.add(this.biomeProps);
 
     const starCount = 700;
     const starPositions = new Float32Array(starCount * 3);
@@ -828,10 +833,95 @@ export class HyperdriveEngine {
 
     this.dysonCore.rotation.y += dt * 0.25;
     this.dysonRing.rotation.z -= dt * 0.4;
+    for (const prop of this.biomeProps.children) {
+      prop.position.z += dz;
+      if (prop.position.z > 26) prop.position.z -= 360;
+      if (this.activePropSector === 'QUANTUM_VOID') prop.rotation.y += dt * 0.35;
+      if (this.activePropSector === 'SOLAR_CORONA') prop.rotation.z += dt * 0.18;
+    }
+  }
+
+  /** Release old sector scenery to avoid leaking GPU buffers during warp transitions. */
+  private clearBiomeProps(): void {
+    const geometries = new Set<THREE.BufferGeometry>();
+    const materials = new Set<THREE.Material>();
+    this.biomeProps.traverse((object) => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      geometries.add(mesh.geometry);
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const material of mats) materials.add(material);
+    });
+    this.biomeProps.clear();
+    for (const geometry of geometries) geometry.dispose();
+    for (const material of materials) material.dispose();
+  }
+
+  /**
+   * Map-specific 3D set dressing. Geometries are shared per sector and deliberately
+   * bounded (20 draw objects) so gameplay remains accessible to mobile GPUs.
+   */
+  private rebuildBiomeProps(map: MapSpec): void {
+    this.clearBiomeProps();
+    this.activePropSector = map.id;
+
+    let geometry: THREE.BufferGeometry;
+    let y = 12;
+    let material: THREE.Material;
+
+    switch (map.id) {
+      case 'CRIMSON_FOUNDRY':
+        geometry = new THREE.CylinderGeometry(2.8, 4.2, 25, 8);
+        material = new THREE.MeshStandardMaterial({
+          color: 0x33121a, emissive: map.accentColor, emissiveIntensity: 0.24, metalness: 0.65,
+        });
+        y = 12.5;
+        break;
+      case 'CRYO_GLACIER':
+        geometry = new THREE.ConeGeometry(4, 27, 5);
+        material = new THREE.MeshStandardMaterial({
+          color: 0xa9ecff, emissive: map.gridColor, emissiveIntensity: 0.18,
+          metalness: 0.12, roughness: 0.19, transparent: true, opacity: 0.83,
+        });
+        y = 13.5;
+        break;
+      case 'SOLAR_CORONA':
+        geometry = new THREE.TorusGeometry(6.5, 1.3, 8, 28);
+        material = new THREE.MeshBasicMaterial({ color: map.accentColor });
+        y = 17;
+        break;
+      case 'QUANTUM_VOID':
+        geometry = new THREE.IcosahedronGeometry(6, 1);
+        material = new THREE.MeshBasicMaterial({
+          color: map.gridColor, wireframe: true, transparent: true, opacity: 0.7,
+        });
+        y = 14;
+        break;
+      default:
+        geometry = new THREE.BoxGeometry(5.5, 22, 6);
+        material = new THREE.MeshStandardMaterial({
+          color: 0x0a1f35, emissive: map.gridColor, emissiveIntensity: 0.2,
+          metalness: 0.8, roughness: 0.35,
+        });
+        y = 11;
+        break;
+    }
+
+    for (let i = 0; i < 20; i++) {
+      const mesh = new THREE.Mesh(geometry, material);
+      const side = i % 2 === 0 ? -1 : 1;
+      mesh.position.set(side * (17 + (i % 3) * 4), y + (i % 4), -25 - i * 17);
+      const scale = 0.75 + (i % 4) * 0.16;
+      mesh.scale.set(scale, scale, scale);
+      if (map.id === 'SOLAR_CORONA') mesh.rotation.y = i * 0.4;
+      if (map.id === 'QUANTUM_VOID') mesh.rotation.z = i * 0.17;
+      this.biomeProps.add(mesh);
+    }
   }
 
   private updateBiomeColors(dt: number): void {
     const { map } = resolveActiveSector(this.profile.selectedMap, this.distance);
+    if (this.activePropSector !== map.id) this.rebuildBiomeProps(map);
     this.tmpFog.setHex(map.fogColor);
     this.tmpGrid.setHex(map.gridColor);
     this.tmpAccent.setHex(map.accentColor);
@@ -1328,6 +1418,7 @@ export class HyperdriveEngine {
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
 
     this.clearWorldEntities();
+    this.clearBiomeProps();
     disposeShipGeometries(this.shipMeshGroup);
 
     this.shipMaterials.hullPrimaryMat.dispose();
