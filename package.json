@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
-    "test": "node --import tsx --test tests/starterGrant.test.ts tests/mysteryPod.test.ts tests/nitro.test.ts tests/difficulty.test.ts tests/tutorial.test.ts tests/dailyCrate.test.ts tests/patterns.test.ts tests/quality.test.ts tests/sceneDisposal.test.ts tests/profileBackup.test.ts tests/collision.test.ts tests/sectorMechanics.test.ts tests/pointerOwner.test.ts tests/inputGuard.test.ts tests/frameMetrics.test.ts tests/formationSafety.test.ts",
+    "test": "node --import tsx --test tests/starterGrant.test.ts tests/mysteryPod.test.ts tests/nitro.test.ts tests/difficulty.test.ts tests/tutorial.test.ts tests/dailyCrate.test.ts tests/patterns.test.ts tests/quality.test.ts tests/sceneDisposal.test.ts tests/profileBackup.test.ts tests/seededRandom.test.ts tests/collision.test.ts tests/sectorMechanics.test.ts tests/pointerOwner.test.ts tests/inputGuard.test.ts tests/frameMetrics.test.ts tests/formationSafety.test.ts",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"

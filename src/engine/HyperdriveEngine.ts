@@ -32,6 +32,7 @@ import { sweptZoneProximity } from './collision';
 import { FrameTimeWindow } from './frameMetrics';
 import { acceptsFlightInput, clampAnalogSteer } from './inputGuard';
 import { getSectorMechanics } from './sectorMechanics';
+import { createSeededRandom, generateLocalRunSeed, getDevRunSeed } from './seededRandom';
 import { disposeSceneResources } from './sceneDisposal';
 import {
   applyLiveryColors,
@@ -178,6 +179,8 @@ export class HyperdriveEngine {
   private abilityActiveTimer = 0;
   private shakeIntensity = 0;
   private spawnTimer = 0;
+  private runSeed = 0;
+  private spawnRandom: () => number = Math.random;
   private lastSafeLaneIndex = 1;
   private previousFormationWasDouble = false;
   private threatLevel = 1;
@@ -718,17 +721,17 @@ export class HyperdriveEngine {
         this.distance,
         this.lastSafeLaneIndex,
         this.previousFormationWasDouble,
-        Math.random(),
-        Math.random(),
-        Math.random(),
-        Math.random(),
+        this.spawnRandom(),
+        this.spawnRandom(),
+        this.spawnRandom(),
+        this.spawnRandom(),
       );
       for (const hazard of formation.hazards) {
         this.spawnObstacle(-380, hazard.x, hazard.type);
       }
       this.lastSafeLaneIndex = formation.safeLaneIndex;
       this.previousFormationWasDouble = formation.hazards.length > 1;
-      if (Math.random() < 0.68) this.spawnCollectible(-400);
+      if (this.spawnRandom() < 0.68) this.spawnCollectible(-400);
     }
 
     // Obstacles & Collisions
@@ -1025,10 +1028,10 @@ export class HyperdriveEngine {
   }
 
   private spawnObstacle(zPos: number, forcedX?: number, forcedType?: HazardType): void {
-    const type = forcedType ?? pickHazardType(this.distance, Math.random());
+    const type = forcedType ?? pickHazardType(this.distance, this.spawnRandom());
     const group = new THREE.Group();
     const halfLane = CONFIG.laneWidth * 0.52;
-    let xPos = forcedX ?? (Math.random() - 0.5) * (halfLane * 1.75);
+    let xPos = forcedX ?? (this.spawnRandom() - 0.5) * (halfLane * 1.75);
     let width = 3.2;
     let height = 3.2;
 
@@ -1081,7 +1084,7 @@ export class HyperdriveEngine {
       wings.position.y = 1.86;
       group.add(fuselage, wings);
     } else {
-      xPos = forcedX ?? (Math.random() - 0.5) * (halfLane * 1.2);
+      xPos = forcedX ?? (this.spawnRandom() - 0.5) * (halfLane * 1.2);
       width = 3.2;
       height = 5.2;
       const pillar = new THREE.Mesh(
@@ -1101,16 +1104,16 @@ export class HyperdriveEngine {
       width,
       height,
       nearMissed: false,
-      phase: Math.random() * Math.PI * 2,
+      phase: this.spawnRandom() * Math.PI * 2,
     });
   }
 
   private spawnCollectible(zPos: number): void {
-    const r = Math.random();
+    const r = this.spawnRandom();
     const type: CollectibleEntity['type'] = r < 0.72 ? 'CORE' : r < 0.88 ? 'PORTAL' : 'SHIELD';
     const group = new THREE.Group();
     const halfLane = CONFIG.laneWidth * 0.5;
-    const xPos = (Math.random() - 0.5) * (halfLane * 1.7);
+    const xPos = (this.spawnRandom() - 0.5) * (halfLane * 1.7);
 
     if (type === 'CORE') {
       const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), this.coreMat);
@@ -1277,6 +1280,7 @@ export class HyperdriveEngine {
     frameTimeMaxMs: number;
     frameOver50MsPercent: number;
     frameSampleCount: number;
+    runSeed: number;
     selectedMap: MapId;
     activeSector: MapId;
     sectorIndex: number;
@@ -1306,6 +1310,7 @@ export class HyperdriveEngine {
       frameTimeMaxMs: frameTiming.maxMs,
       frameOver50MsPercent: frameTiming.over50MsPercent,
       frameSampleCount: frameTiming.samples,
+      runSeed: this.runSeed,
       selectedMap: this.profile.selectedMap,
       activeSector: map.id,
       sectorIndex,
@@ -1436,6 +1441,8 @@ export class HyperdriveEngine {
     this.distance = 0;
     this.threatLevel = 1;
     this.spawnTimer = 0;
+    this.runSeed = getDevRunSeed(window.location.search) ?? generateLocalRunSeed();
+    this.spawnRandom = createSeededRandom(this.runSeed);
     this.lastSafeLaneIndex = 1;
     this.previousFormationWasDouble = false;
     this.runCredits = 0;
@@ -1469,7 +1476,7 @@ export class HyperdriveEngine {
 
     for (let z = -90; z >= -360; z -= 42) {
       this.spawnObstacle(z);
-      if (Math.random() < 0.65) this.spawnCollectible(z - 20);
+      if (this.spawnRandom() < 0.65) this.spawnCollectible(z - 20);
     }
 
     this.emitTelemetry(true);
