@@ -6,6 +6,8 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 
 ## Delivered code changes
 
+- **Cloud client groundwork:** Typed HTTPS/bearer preference sync adapter with idempotency, conflict handling and wallet/score redaction. No configured OIDC provider or automatic game login/sync.
+
 - **Modal navigation safety:** Opening Settings from Pause now hides the underlying pause dialog and restores it when Settings closes; browser regression ensures one active dialog at a time.
 
 - **Release safety automation:** Production build checks manifest/icon integrity and PWA offline reload in headless Chromium after service-worker cache warmup. Native signing, store approval and physical-device release verification remain external.
