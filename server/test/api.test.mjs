@@ -12,13 +12,13 @@ function memoryStore() {
       const hash=JSON.stringify({expected,prefs});
       const existing=keys.get(id+':'+key);
       if(existing) {
-        if(existing!==hash) throw new DuplicateRequest();
-        return data.get(id);
+        if(existing.hash!==hash) throw new DuplicateRequest();
+        return existing.response;
       }
       const current=data.get(id), revision=current?.revision||0;
       if(revision!==expected)throw new RevisionConflict();
       const saved={schemaVersion:1,revision:revision+1,updatedAt:new Date().toISOString(),preferences:prefs};
-      data.set(id,saved);keys.set(id+':'+key,hash);return saved;
+      data.set(id,saved);keys.set(id+':'+key,{hash,response:saved});return saved;
     },
     delete:async id=>{data.delete(id);for(const key of keys.keys())if(key.startsWith(id+':'))keys.delete(key);}
   };

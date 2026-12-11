@@ -27,16 +27,14 @@ export function createPgStore(connectionString) {
       try {
         await client.query('BEGIN');
         const prior = await client.query(
-          'SELECT payload_hash,revision FROM cloud_save_idempotency WHERE user_id=$1 AND request_key=$2',
+          'SELECT payload_hash,response FROM cloud_save_idempotency WHERE user_id=$1 AND request_key=$2',
           [userId,requestKey],
         );
         if (prior.rowCount) {
           if (prior.rows[0].payload_hash !== hash) throw new DuplicateRequest();
-          const current = await client.query(
-            'SELECT revision,updated_at,preferences FROM cloud_saves WHERE user_id=$1',[userId],
-          );
+          const storedResponse = prior.rows[0].response;
           await client.query('COMMIT');
-          return current.rowCount ? normalizeRow(current.rows[0]) : empty();
+          return storedResponse;
         }
         const current = await client.query(
           'SELECT revision FROM cloud_saves WHERE user_id=$1 FOR UPDATE',[userId],
@@ -55,12 +53,13 @@ export function createPgStore(connectionString) {
             [userId,JSON.stringify(preferences)],
           );
         }
+        const result = normalizeRow(saved.rows[0]);
         await client.query(
-          'INSERT INTO cloud_save_idempotency(user_id,request_key,payload_hash,revision) VALUES($1,$2,$3,$4)',
-          [userId,requestKey,hash,saved.rows[0].revision],
+          'INSERT INTO cloud_save_idempotency(user_id,request_key,payload_hash,revision,response) VALUES($1,$2,$3,$4,$5::jsonb)',
+          [userId,requestKey,hash,saved.rows[0].revision,JSON.stringify(result)],
         );
         await client.query('COMMIT');
-        return normalizeRow(saved.rows[0]);
+        return result;
       } catch (error) {
         await client.query('ROLLBACK').catch(()=>{});
         if (error?.code === '23505') throw new RevisionConflict();

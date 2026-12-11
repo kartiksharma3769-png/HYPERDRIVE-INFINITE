@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS cloud_save_idempotency (
   request_key TEXT NOT NULL,
   payload_hash TEXT NOT NULL,
   revision BIGINT NOT NULL,
+  response JSONB NOT NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   PRIMARY KEY (user_id, request_key)
 );
