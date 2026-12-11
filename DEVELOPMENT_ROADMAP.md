@@ -18,7 +18,7 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 - **Mobile input correctness:** Pointer ownership for steering controls and captured nitro pointer; input reset on pause/restart/background tab/renderer context loss. Requires real touchscreen verification.
 - **Mobile layout:** Compact joystick and action-button sizing for narrow portrait viewports.
 - **QA baseline:** GitHub Actions for TypeScript checking, regression tests and Vite production build.
-- **Extended QA:** Headless Chromium Zen-flight soak test, repeated restarts, read-only live WebGL/FPS telemetry and JSON run artifacts. Automated tests cannot substitute real-device thermal/GPU profiling.
+- **Extended QA:** Headless Chromium 135-second natural Zen-flight soak, repeated restarts, read-only WebGL/FPS telemetry, and six synthetic 1,000m Dynamic Warp boundaries exercised across LOW/HIGH/ULTRA presets. Report distinguishes real elapsed gameplay from synthetic distance jumps. Automated tests cannot substitute real-device thermal/GPU profiling.
 - **Native packaging (in progress):** Capacitor configuration and Android debug APK workflow; generated builds are not signed store releases.
 
 ## Open work — retain as project scope
@@ -26,7 +26,7 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 ### P0 — Gameplay correctness and production safety
 - Verify swept collision against moving obstacles and jump clearance at multiple frame rates.
 - Validate all keyboard, joystick, slide and gyro actions on actual devices.
-- Extend soak coverage across multiple unlocked sectors and longer low/mid/high-end device sessions; inspect telemetry trends for leaks, impossible obstacle sequences and FPS degradation.
+- Run 30-minute real-device sessions across low/mid/high-end Android/iOS hardware, measure thermal throttling, battery drain, GPU memory and FPS degradation; browser-soak scenarios are not device benchmarks.
 - Harden all local economy transactions against conflicting updates and test save migrations.
 - Add browser-based smoke tests and WebGL recovery tests.
 

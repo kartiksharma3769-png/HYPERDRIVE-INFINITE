@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   soak:
-    name: Extended Zen flight, memory and restarts
+    name: Zen endurance, six warps, graphics presets and restarts
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -38,9 +38,9 @@ jobs:
           done
           cat /tmp/hyperdrive-soak-vite.log
           exit 1
-      - name: Run extended gameplay soak
+      - name: Run multi-sector graphics and gameplay endurance checks
         env:
-          SOAK_SECONDS: '75'
+          SOAK_SECONDS: '135'
         run: node scripts/game-soak.mjs
       - uses: actions/upload-artifact@v4
         if: always()

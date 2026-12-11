@@ -225,13 +225,37 @@ export default function App() {
     // Expose read-only diagnostics to local automated tests, never to production builds.
     const debugWindow = window as Window & {
       __hyperdriveDiagnostics?: () => ReturnType<HyperdriveEngine['getDiagnostics']>;
+      __hyperdriveSoakControls?: {
+        selectMap: (mapId: MapId) => void;
+        setQuality: (quality: QualityPreset) => void;
+        setDistance: (distance: number) => void;
+      };
     };
     if (import.meta.env.DEV && new URLSearchParams(location.search).get('debugSoak') === '1') {
       debugWindow.__hyperdriveDiagnostics = () => engine.getDiagnostics();
+      debugWindow.__hyperdriveSoakControls = {
+        selectMap: (mapId) => {
+          if (!MAPS_CATALOG.some((map) => map.id === mapId)) {
+            throw new RangeError('Unknown QA map.');
+          }
+          // Isolated QA browser only. Never persist synthetic sector selection.
+          const next = { ...profileRef.current, selectedMap: mapId };
+          profileRef.current = next;
+          engine.updateProfile(next);
+        },
+        setQuality: (quality) => {
+          if (!(['LOW', 'HIGH', 'ULTRA'] as QualityPreset[]).includes(quality)) {
+            throw new RangeError('Unknown QA graphics preset.');
+          }
+          engine.applyQuality(quality);
+        },
+        setDistance: (distance) => engine.setDebugDistanceForSoak(distance),
+      };
     }
 
     return () => {
       delete debugWindow.__hyperdriveDiagnostics;
+      delete debugWindow.__hyperdriveSoakControls;
       engine.dispose();
       sound.dispose();
       engineRef.current = null;

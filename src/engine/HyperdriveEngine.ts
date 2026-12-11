@@ -1227,6 +1227,12 @@ export class HyperdriveEngine {
     gameMode: GameMode;
     distance: number;
     fps: number;
+    quality: QualityPreset;
+    selectedMap: MapId;
+    activeSector: MapId;
+    sectorIndex: number;
+    activePropSector: string | null;
+    softwareRenderer: boolean;
     obstacles: number;
     collectibles: number;
     particles: number;
@@ -1237,11 +1243,18 @@ export class HyperdriveEngine {
     triangles: number;
     contextLost: boolean;
   } {
+    const { map, sectorIndex } = resolveActiveSector(this.profile.selectedMap, this.distance);
     return {
       mode: this.mode,
       gameMode: this.gameMode,
       distance: Math.floor(this.distance),
       fps: this.sampledFps,
+      quality: this.quality,
+      selectedMap: this.profile.selectedMap,
+      activeSector: map.id,
+      sectorIndex,
+      activePropSector: this.activePropSector,
+      softwareRenderer: this.isSoftwareGl,
       obstacles: this.obstacles.length,
       collectibles: this.collectibles.length,
       particles: this.particles.length,
@@ -1252,6 +1265,23 @@ export class HyperdriveEngine {
       triangles: this.renderer.info.render.triangles,
       contextLost: this.contextLost,
     };
+  }
+
+  /**
+   * Synthetic warp traversal for browser-only QA. Never available in production.
+   * Use to exercise real sector scenery disposal and physics without waiting
+   * multiple hours on software WebGL rendering.
+   */
+  setDebugDistanceForSoak(distance: number): void {
+    if (!import.meta.env.DEV || this.mode !== 'PLAYING') {
+      throw new Error('Soak distance control requires active development gameplay.');
+    }
+    if (!Number.isFinite(distance) || distance < 0 || distance > 1_000_000) {
+      throw new RangeError('Invalid soak distance.');
+    }
+    this.distance = distance;
+    this.updateBiomeColors(0.05);
+    this.emitTelemetry(true);
   }
 
   // ==================== PUBLIC CONTROLS & API ====================

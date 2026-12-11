@@ -1,0 +1,17 @@
+# Hyperdrive Infinite — Performance QA runbook
+
+## Automated baseline
+The development-branch `Extended WebGL game soak` GitHub Action runs a real 135-second Zen session in portrait headless Chromium with SwiftShader, followed by six **synthetic** Dynamic Warp boundary jumps covering five sector environments, all three graphics presets, and four gameplay restarts. Only elapsed Zen flight is a natural continuous progression; artificial distance jumps check scenery/physics transitions and GPU resource cleanup.
+
+The JSON artifact `webgl-soak-report` contains elapsed samples, graphics presets, rendered sector IDs, GPU geometry and texture counters, FPS ranges, and restart diagnostics. FPS on SwiftShader is **not** an actual mobile performance measurement.
+
+Use the workflow_dispatch button on the GitHub Actions workflow to rerun the job. To run locally with a running Vite development server, install Playwright/Chromium and execute `SOAK_SECONDS=135 node scripts/game-soak.mjs`.
+
+## Manual device acceptance (not yet verified)
+- Low-end, mid-tier and high-end Android phones: 30 minutes continuous Zen mode and 20 minutes standard endless gameplay each.
+- Android portrait, landscape rotation handling, touchscreen steering/nitro/jump with two and three simultaneous fingers.
+- Test LOW/HIGH/ULTRA quality, Dynamic Warp transitions, app background/foreground, restart and WebGL loss recovery.
+- Record median, 1% low FPS, p95 frame time, memory, surface temperature, and battery drain; note device OS, GPU and chipset.
+- Repeat on iOS hardware with Safari/WebKit; measure thermal and power behavior.
+- Confirm no user-profile corruption or reward duplication after crash/restart, and no progressively growing GPU resource counts.
+- Production release gate: required real-device results and signed AAB/IPA; a green emulator/browser CI run is insufficient.
