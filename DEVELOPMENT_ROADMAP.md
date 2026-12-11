@@ -14,6 +14,7 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 - **Audio (first audio pass):** Original synthesized lobby/flight soundtrack and mode-aware playback with cleanup. Final cinematic music mix not yet provided.
 - **Training:** Interactive onboarding for steering, jumping, boosting and tactical ability, with saved completion and skip.
 - **Performance diagnostics:** Optional measured frame-rate overlay. Open the game using `?debugFps=1`.
+- **Mobile input correctness:** Pointer ownership for steering controls and captured nitro pointer; input reset on pause/restart/background tab/renderer context loss. Requires real touchscreen verification.
 - **Mobile layout:** Compact joystick and action-button sizing for narrow portrait viewports.
 - **QA baseline:** GitHub Actions for TypeScript checking, regression tests and Vite production build.
 - **Native packaging (in progress):** Capacitor configuration and Android debug APK workflow; generated builds are not signed store releases.

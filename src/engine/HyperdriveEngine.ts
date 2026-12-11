@@ -420,6 +420,8 @@ export class HyperdriveEngine {
     }));
 
     window.addEventListener('resize', this.handleResize);
+    window.addEventListener('blur', this.handleWindowBlur);
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
     this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost);
     this.renderer.domElement.addEventListener('webglcontextrestored', this.handleContextRestored);
 
@@ -445,8 +447,24 @@ export class HyperdriveEngine {
     }
   };
 
+  private handleWindowBlur = (): void => {
+    if (this.mode === 'PLAYING') this.pauseGame();
+  };
+
+  private handleVisibilityChange = (): void => {
+    if (document.hidden) this.handleWindowBlur();
+  };
+
+  private clearHeldInputs(): void {
+    this.keys = { left: false, right: false, nitro: false };
+    this.analogSteer = 0;
+    this.nitroLatched = false;
+    this.isBoosting = false;
+  }
+
   private handleContextLost = (e: Event): void => {
     e.preventDefault();
+    if (this.mode === 'PLAYING') this.pauseGame();
     this.contextLost = true;
     this.callbacks.onContextLostChange?.(true);
   };
@@ -1147,8 +1165,7 @@ export class HyperdriveEngine {
     this.flushDistanceContract();
     this.mode = 'GAMEOVER';
     this.endReason = reasonText;
-    this.nitroLatched = false;
-    this.keys.nitro = false;
+    this.clearHeldInputs();
     this.sound.playCrash();
     this.sound.setEngineTelemetry(0, false, false);
     triggerHaptic(this.profile.haptics, [60, 50, 120]);
@@ -1293,9 +1310,7 @@ export class HyperdriveEngine {
     this.combo = 1;
     this.comboTimer = 0;
     this.nitro = stats.maxNitro;
-    this.isBoosting = false;
-    this.nitroLatched = false;
-    this.keys = { left: false, right: false, nitro: false };
+    this.clearHeldInputs();
     this.portalBoostTimer = 0;
     this.shieldCharges = stats.maxShields;
     this.maxShieldCharges = stats.maxShields;
@@ -1327,6 +1342,7 @@ export class HyperdriveEngine {
 
   pauseGame(): void {
     if (this.mode !== 'PLAYING') return;
+    this.clearHeldInputs();
     this.mode = 'PAUSED';
     this.sound.setEngineTelemetry(0, false, false);
     this.emitTelemetry(true);
@@ -1343,8 +1359,7 @@ export class HyperdriveEngine {
     this.flushDistanceContract();
     this.mode = 'MENU';
     this.menuView = view;
-    this.nitroLatched = false;
-    this.keys = { left: false, right: false, nitro: false };
+    this.clearHeldInputs();
     this.previewShipId = this.profile.selectedShip;
     this.shipParts = buildPlayerHoverJet(
       this.shipMeshGroup,
@@ -1425,6 +1440,7 @@ export class HyperdriveEngine {
   }
 
   recenterGyro(): void {
+    this.analogSteer = 0;
     this.gyroBaselineGamma = null;
     this.gyroCurrentAngle = 0;
     this.emitTelemetry(true);
@@ -1445,6 +1461,8 @@ export class HyperdriveEngine {
     clearTimeout(this.frameId);
 
     window.removeEventListener('resize', this.handleResize);
+    window.removeEventListener('blur', this.handleWindowBlur);
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
 
