@@ -89,9 +89,14 @@ export const MobileSupplyView: React.FC<MobileSupplyViewProps> = ({
             <button
               type="button"
               onClick={onClaimDailyCrate}
-              className="min-h-[44px] w-full sm:w-auto px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-orbitron text-xs font-black uppercase tracking-wider shrink-0 active:scale-95 transition cursor-pointer"
+              disabled={dailyClaimedToday}
+              className={`min-h-[44px] w-full sm:w-auto px-4 rounded-xl font-orbitron text-xs font-black uppercase tracking-wider shrink-0 transition ${
+                dailyClaimedToday
+                  ? 'bg-slate-700/80 text-slate-300 opacity-75 cursor-not-allowed'
+                  : 'bg-amber-400 hover:bg-amber-300 text-slate-950 active:scale-95 cursor-pointer'
+              }`}
             >
-              CLAIM +₡ 1,500
+              {dailyClaimedToday ? 'CLAIMED TODAY' : 'CLAIM +₡ 1,500'}
             </button>
           </div>
 

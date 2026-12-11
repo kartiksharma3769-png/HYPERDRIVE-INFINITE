@@ -34,6 +34,8 @@ import type {
 } from './types/game';
 import {
   claimStarterGrant,
+  claimDailyCrate,
+  DAILY_CRATE_CREDITS,
   MYSTERY_POD_COST,
   purchaseMysteryPod,
   STARTER_GRANT_CREDITS,
@@ -552,20 +554,21 @@ export default function App() {
   };
 
   const handleClaimDailyCrate = () => {
-    soundRef.current?.init();
-    const nowDay = Math.floor(Date.now() / (1000 * 60 * 60 * 24));
-    if (profile.lastDailyClaim === nowDay) {
+    const utcDay = Math.floor(Date.now() / 86_400_000);
+    const next = claimDailyCrate(profileRef.current, utcDay);
+    if (next === profileRef.current) {
       showToast('DAILY STIPEND ALREADY CLAIMED TODAY');
       return;
     }
-    commitProfile((prev) => ({
-      ...prev,
-      lastDailyClaim: nowDay,
-      credits: prev.credits + 1500,
-    }));
+    // Immediately update the canonical profile before another touch event can fire.
+    profileRef.current = next;
+    setProfile(next);
+    saveProfile(next);
+    engineRef.current?.updateProfile(next);
+    soundRef.current?.init();
     soundRef.current?.playPickup('buy');
-    triggerHaptic(profile.haptics, 25);
-    showToast('DAILY SUPPLY CRATE CLAIMED (+₡ 1,500)!');
+    triggerHaptic(next.haptics, 25);
+    showToast(`DAILY SUPPLY CRATE CLAIMED (+₡ ${DAILY_CRATE_CREDITS.toLocaleString()})!`);
   };
 
   const handleOpenMysteryPod = () => {

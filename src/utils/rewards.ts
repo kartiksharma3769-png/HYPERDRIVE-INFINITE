@@ -66,3 +66,14 @@ export function purchaseMysteryPod(profile: PlayerProfile, randomValue: number):
     netCredits,
   };
 }
+
+export const DAILY_CRATE_CREDITS = 1500;
+
+export function claimDailyCrate(profile: PlayerProfile, utcDay: number): PlayerProfile {
+  if (!Number.isInteger(utcDay) || utcDay <= 0 || profile.lastDailyClaim >= utcDay) return profile;
+  return {
+    ...profile,
+    lastDailyClaim: utcDay,
+    credits: profile.credits + DAILY_CRATE_CREDITS,
+  };
+}
