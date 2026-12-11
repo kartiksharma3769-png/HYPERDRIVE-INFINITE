@@ -1,0 +1,72 @@
+# Hyperdrive Infinite — Development roadmap
+
+**Working branch:** `development` (do not merge to `main` until reviewed and device-tested).
+
+This document tracks implementation honestly. Passing a TypeScript check or a Vite production build does not prove mobile gameplay quality or security.
+
+## Delivered code changes
+
+- **Economy:** One-time ₡2,500 starter grant with saved claim state; daily grant idempotency; mystery pods with disclosed 100% combined odds and non-guaranteed payout.
+- **Game engine:** Batched mission-distance updates, reduced obstacle tunneling risk, reused particle materials, per-ship nitro capacity with correct HUD scaling.
+- **Gameplay:** Eight progressive difficulty tiers, mine and drone hazards, threat-level telemetry and HUD.
+- **Environment (first art pass):** Distinct 3D scenery for cyber, foundry, glacier, corona, and void zones, with disposal on sector changes. Still procedural geometry rather than professional assets.
+- **Audio (first audio pass):** Original synthesized lobby/flight soundtrack and mode-aware playback with cleanup. Final cinematic music mix not yet provided.
+- **Training:** Interactive onboarding for steering, jumping, boosting and tactical ability, with saved completion and skip.
+- **Performance diagnostics:** Optional measured frame-rate overlay. Open the game using `?debugFps=1`.
+- **Mobile layout:** Compact joystick and action-button sizing for narrow portrait viewports.
+- **QA baseline:** GitHub Actions for TypeScript checking, regression tests and Vite production build.
+- **Native packaging (in progress):** Capacitor configuration and Android debug APK workflow; generated builds are not signed store releases.
+
+## Open work — retain as project scope
+
+### P0 — Gameplay correctness and production safety
+- Verify swept collision against moving obstacles and jump clearance at multiple frame rates.
+- Validate all keyboard, joystick, slide and gyro actions on actual devices.
+- Simulate long flights to detect memory leaks, impossible obstacle sequences and FPS degradation.
+- Harden all local economy transactions against conflicting updates and test save migrations.
+- Add browser-based smoke tests and WebGL recovery tests.
+
+### P1 — Game feel and variety
+- Tune difficulty pacing using actual playtest results, not only static formulas.
+- Add more handcrafted hazard patterns, meaningful choices and audiovisual feedback.
+- Introduce distinctive sector mechanics, not only changed models/visuals.
+- Improve camera stability, impact feedback, motion, ship handling and tutorial clarity.
+
+### P1 — Visual identity
+- Replace placeholder/procedural ship geometry with reviewed, performance-optimized 3D assets.
+- Complete 5-ship model animation and livery quality pass.
+- Design sector-specific scenery, backgrounds, lighting, transitions and environmental effects.
+- Refine lobby, garage, supply, missions and pause/game-over UI for portrait devices.
+- Optimize visual quality against GPU benchmarks before enabling expensive effects.
+
+### P1 — Audio
+- Review synthesized soundtrack by listening on mobile and headphones.
+- Produce original licensed/owned cinematic soundtrack assets and implement per-scene mixing.
+- Balance engine, obstacle, boost, pickups and menu sounds against the music.
+
+### P1 — Native apps
+- Make the Android debug workflow consistently produce a downloadable APK.
+- Add and device-test an Android native project, app icon, launch screen and orientation policy.
+- Build the iOS target on macOS, test permissions, and handle App Store requirements.
+- Signing credentials, production AAB/IPA and store enrollment are external dependencies.
+
+### P0 — Online and cloud infrastructure (not implemented)
+- Choose and configure a hosted backend, database, domain and authentication provider.
+- Implement secure identity, account deletion/export, server-authoritative score submission.
+- Add anti-cheat telemetry/proofs, rate limiting, moderation and leaderboard privacy controls.
+- Add versioned cloud-save endpoints with conflict resolution and offline merge strategy.
+- These cannot be considered production ready until deployed and tested with credentials/hosting.
+
+### P0 — Release QA
+- Automated end-to-end tests, accessibility checks and real browser/device testing.
+- FPS and memory profiling across low/mid/high tier Android and iOS hardware.
+- Crash/analytics monitoring, rollback procedures and network-loss testing.
+- Store policy, privacy, age-rating, licensing, security and release checklist.
+
+## Acceptance gates
+1. Each change lands as a reviewable commit on `development`.
+2. GitHub Actions TypeScript, tests and production build must pass.
+3. Changes affecting controls/gameplay require manual device or automated browser verification.
+4. Native builds need actual APK/IPA artifacts; a config file alone is not completion.
+5. Cloud saves and online leaderboard need a deployed, authenticated backend; localStorage alone does not count.
+6. `main` remains unchanged until approval.
