@@ -128,6 +128,16 @@ export class CyberSoundEngine {
     osc.stop(now + duration + 0.02);
   }
 
+  /** Stop and disconnect all one-shot Web Audio nodes when playback finishes. */
+  private playOneShot(osc: OscillatorNode, gain: GainNode, now: number, duration: number): void {
+    osc.onended = () => {
+      osc.disconnect();
+      gain.disconnect();
+    };
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
   setEngineTelemetry(speedNorm: number, isBoosting: boolean, active: boolean): void {
     if (!this.ctx || this.muted || !this.engineGain || !this.subGain || !this.engineOsc || !this.subOsc) {
       return;
@@ -157,8 +167,7 @@ export class CyberSoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
     osc.connect(gain);
     gain.connect(this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.25);
+    this.playOneShot(osc, gain, now, 0.25);
   }
 
   playPickup(type: 'core' | 'shield' | 'portal' | 'buy' = 'core'): void {
@@ -175,8 +184,7 @@ export class CyberSoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
     osc.connect(gain);
     gain.connect(this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.26);
+    this.playOneShot(osc, gain, now, 0.26);
   }
 
   playNearMiss(combo = 1): void {
@@ -192,8 +200,7 @@ export class CyberSoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
     osc.connect(gain);
     gain.connect(this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.17);
+    this.playOneShot(osc, gain, now, 0.17);
   }
 
   playAbility(): void {
@@ -208,8 +215,7 @@ export class CyberSoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
     osc.connect(gain);
     gain.connect(this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.4);
+    this.playOneShot(osc, gain, now, 0.4);
   }
 
   playShieldShatter(): void {
@@ -224,8 +230,7 @@ export class CyberSoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
     osc.connect(gain);
     gain.connect(this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.36);
+    this.playOneShot(osc, gain, now, 0.36);
   }
 
   playCrash(): void {
@@ -240,8 +245,7 @@ export class CyberSoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
     osc.connect(gain);
     gain.connect(this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.6);
+    this.playOneShot(osc, gain, now, 0.6);
   }
 
   dispose(): void {
