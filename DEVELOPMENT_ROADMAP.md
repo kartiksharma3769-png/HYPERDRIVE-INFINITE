@@ -10,6 +10,7 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 - **Save corruption guard:** Existing localStorage saves use the same numeric/ID/contract validation as imported backups; legacy grant marker handled safely.
 - **Economy:** One-time ₡2,500 starter grant with saved claim state; daily grant idempotency; mystery pods with disclosed 100% combined odds and non-guaranteed payout.
 - **Memory cleanup:** GPU scene-disposal pass now covers static hangar/rail/grid/star/line assets on engine unmount, with one-time shared-resource disposal and idempotent engine cleanup.
+- **Frame-rate-independent collision (regression-covered):** Swept x/z proximity and ship jump-height overlap are resolved as an intersecting time interval; includes 30/60/120 FPS, moving hazards, ascending/descending jumps and narrow depth-crossing tests. Physical-device QA remains outstanding.
 - **Game engine:** Batched mission-distance updates, reduced obstacle tunneling risk, reused particle materials, per-ship nitro capacity with correct HUD scaling.
 - **Reproducible QA:** Gameplay hazards/pickups now use a per-run seeded PRNG, independent from cosmetic effects; development-only `?debugSeed=12345` recreates spawn sequences. Does not make runs server-authoritative.
 - **Difficulty pacing:** Speed-adjusted obstacle spacing preserves a minimum 0.5-second gap at fast/nitro velocities, while still using biome multipliers and recovery rows. Needs device playtests for actual readability.
@@ -32,7 +33,7 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 ## Open work — retain as project scope
 
 ### P0 — Gameplay correctness and production safety
-- Verify swept collision against moving obstacles and jump clearance at multiple frame rates.
+- Validate the regression-tested swept collision solver on physical Android/iPhone devices and profile edge cases with real joystick/jump inputs.
 - Validate all keyboard, joystick, slide and gyro actions on actual devices.
 - Run 30-minute real-device sessions across low/mid/high-end Android/iOS hardware, measure thermal throttling, battery drain, GPU memory and FPS degradation; browser-soak scenarios are not device benchmarks.
 - Harden all local economy transactions against conflicting updates and test save migrations.

@@ -28,7 +28,7 @@ import { triggerHaptic } from '../utils/storage';
 import { getSpeedAdjustedObstacleSpacing, getThreatLevel, pickHazardType, type HazardType } from './difficulty';
 import { AdaptiveQualityGuard, environmentPropBudget, recommendInitialQuality, starVertexBudget } from './quality';
 import { chooseHazardFormation, describeClearLane } from './patterns';
-import { sweptZoneProximity } from './collision';
+import { sweptHazardContact } from './collision';
 import { FrameTimeWindow } from './frameMetrics';
 import { acceptsFlightInput, clampAnalogSteer } from './inputGuard';
 import { getSectorMechanics } from './sectorMechanics';
@@ -754,23 +754,27 @@ export class HyperdriveEngine {
       }
       if (obs.type === 'MINE') obs.group.rotation.y += dt * 2.0;
 
-      // Sweep both the ship and moving hazard across the whole collision interval.
-      const proximity = sweptZoneProximity({
+      // Sweep x/z and jump height together; don't sample Y only at
+      // horizontal closest approach (it can miss a descending collision).
+      const contact = sweptHazardContact({
         previousZ,
         currentZ: obs.group.position.z,
         previousObstacleX,
         currentObstacleX: obs.group.position.x,
         previousShipX,
         currentShipX: this.shipX,
+        previousShipY,
+        currentShipY: this.shipY,
         halfDepth: 1.85,
+        obstacleHeight: obs.height,
+        hitHalfWidth: obs.width * 0.5 + 0.95,
+        shipBottomOffset: 0.55,
       });
-      if (proximity && !isCloaked) {
-        const dx = proximity.minHorizontalGap;
+      if (contact && !isCloaked) {
+        const dx = contact.minHorizontalGap;
         const hitW = obs.width * 0.5 + 0.95;
-        const shipYAtContact = THREE.MathUtils.lerp(previousShipY, this.shipY, proximity.closestTime);
-        const clearedVertically = shipYAtContact - 0.55 > obs.height;
 
-        if (dx < hitW && !clearedVertically) {
+        if (contact.hit) {
           if (this.gameMode === 'ZEN' || this.invulnerableTimer > 0) {
             this.spawnExplosion(obs.group.position, 0x00ffaa, 12);
             this.removeObstacleAt(i);
