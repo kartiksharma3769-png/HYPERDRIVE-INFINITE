@@ -236,6 +236,7 @@ export default function App() {
         setQuality: (quality: QualityPreset) => void;
         setDistance: (distance: number) => void;
         setControlScheme: (scheme: ControlScheme) => void;
+        previewShip: (shipId: ShipId) => void;
       };
     };
     if (import.meta.env.DEV && new URLSearchParams(location.search).get('debugSoak') === '1') {
@@ -265,6 +266,12 @@ export default function App() {
           const next = { ...profileRef.current, controlScheme: scheme };
           profileRef.current = next;
           engine.updateProfile(next);
+        },
+        previewShip: (shipId) => {
+          if (!SHIPS_CATALOG.some((ship) => ship.id === shipId)) {
+            throw new RangeError('Unknown QA preview ship');
+          }
+          engine.setPreviewShip(shipId);
         },
       };
     }

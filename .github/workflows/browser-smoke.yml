@@ -8,6 +8,7 @@ on:
       - scripts/browser-smoke.mjs
       - scripts/webgl-recovery.mjs
       - scripts/mobile-controls.mjs
+      - scripts/ship-gallery.mjs
       - 'src/**'
       - 'tests/**'
       - 'package.json'
@@ -49,6 +50,8 @@ jobs:
         run: node scripts/webgl-recovery.mjs
       - name: Test joystick, nitro, blur pause and resume
         run: node scripts/mobile-controls.mjs
+      - name: Capture all five 3D ship previews and check GPU resource growth
+        run: node scripts/ship-gallery.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -63,5 +66,6 @@ jobs:
           path: |
             artifacts/webgl-recovery-report.json
             artifacts/mobile-controls-report.json
+            artifacts/ship-gallery-report.json
           if-no-files-found: ignore
           retention-days: 14
