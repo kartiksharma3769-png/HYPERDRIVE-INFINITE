@@ -124,13 +124,15 @@ export default function App() {
 
   const commitProfile = useCallback(
     (updater: (prev: PlayerProfile) => PlayerProfile) => {
-      setProfile((prev) => {
-        const next = updater(prev);
-        profileRef.current = next;
-        saveProfile(next);
-        engineRef.current?.updateProfile(next);
-        return next;
-      });
+      // The ref is the single synchronous transaction source, including within rapid touch events.
+      // Avoid persistence and engine mutations inside a React state updater (may be replayed).
+      const previous = profileRef.current;
+      const next = updater(previous);
+      if (next === previous) return;
+      profileRef.current = next;
+      saveProfile(next);
+      engineRef.current?.updateProfile(next);
+      setProfile(next);
     },
     [],
   );
@@ -422,13 +424,14 @@ export default function App() {
     if (!ship) return;
     setPreviewShipId(shipId);
 
-    if (profile.unlockedShips.includes(shipId)) {
+    const current = profileRef.current;
+    if (current.unlockedShips.includes(shipId)) {
       commitProfile((prev) => ({ ...prev, selectedShip: shipId }));
       engineRef.current?.setPreviewShip(shipId);
       soundRef.current?.playPickup('buy');
       triggerHaptic(profile.haptics, 15);
       showToast(`${ship.name} EQUIPPED!`);
-    } else if (profile.credits >= ship.cost) {
+    } else if (current.credits >= ship.cost) {
       commitProfile((prev) => ({
         ...prev,
         credits: prev.credits - ship.cost,
@@ -448,10 +451,11 @@ export default function App() {
     soundRef.current?.init();
     const u = UPGRADES_CATALOG.find((item) => item.id === upgradeId);
     if (!u) return;
-    const tier = profile.upgrades[upgradeId] || 1;
+    const current = profileRef.current;
+    const tier = current.upgrades[upgradeId] || 1;
     if (tier >= 5) return;
     const cost = u.baseCost * tier;
-    if (profile.credits >= cost) {
+    if (current.credits >= cost) {
       commitProfile((prev) => ({
         ...prev,
         credits: prev.credits - cost,
@@ -469,12 +473,13 @@ export default function App() {
     soundRef.current?.init();
     const m = MAPS_CATALOG.find((item) => item.id === mapId);
     if (!m) return;
-    if (profile.unlockedMaps.includes(mapId)) {
+    const current = profileRef.current;
+    if (current.unlockedMaps.includes(mapId)) {
       commitProfile((prev) => ({ ...prev, selectedMap: mapId }));
       soundRef.current?.playPickup('buy');
       triggerHaptic(profile.haptics, 12);
       showToast(`SECTOR SET TO ${m.name}`);
-    } else if (profile.credits >= m.cost) {
+    } else if (current.credits >= m.cost) {
       commitProfile((prev) => ({
         ...prev,
         credits: prev.credits - m.cost,
@@ -493,13 +498,14 @@ export default function App() {
     soundRef.current?.init();
     const l = LIVERIES_CATALOG.find((item) => item.id === liveryId);
     if (!l) return;
-    if (profile.unlockedLiveries.includes(liveryId)) {
+    const current = profileRef.current;
+    if (current.unlockedLiveries.includes(liveryId)) {
       commitProfile((prev) => ({ ...prev, selectedLivery: liveryId }));
       engineRef.current?.setLivery(liveryId);
       soundRef.current?.playPickup('buy');
       triggerHaptic(profile.haptics, 12);
       showToast(`LIVERY APPLIED: ${l.name}`);
-    } else if (profile.credits >= l.cost) {
+    } else if (current.credits >= l.cost) {
       commitProfile((prev) => ({
         ...prev,
         credits: prev.credits - l.cost,
@@ -519,12 +525,13 @@ export default function App() {
     soundRef.current?.init();
     const a = ABILITIES_CATALOG.find((item) => item.id === abilityId);
     if (!a) return;
-    if (profile.unlockedAbilities.includes(abilityId)) {
+    const current = profileRef.current;
+    if (current.unlockedAbilities.includes(abilityId)) {
       commitProfile((prev) => ({ ...prev, selectedAbility: abilityId }));
       soundRef.current?.playPickup('buy');
       triggerHaptic(profile.haptics, 12);
       showToast(`TECH EQUIPPED: ${a.name}`);
-    } else if (profile.credits >= a.cost) {
+    } else if (current.credits >= a.cost) {
       commitProfile((prev) => ({
         ...prev,
         credits: prev.credits - a.cost,
@@ -597,7 +604,8 @@ export default function App() {
 
   const handleClaimTrophy = (achId: string) => {
     const ach = ACHIEVEMENTS_CATALOG.find((a) => a.id === achId);
-    if (!ach || profile.claimedAchievements.includes(achId) || !ach.check(profile)) return;
+    const current = profileRef.current;
+    if (!ach || current.claimedAchievements.includes(achId) || !ach.check(current)) return;
     commitProfile((prev) => ({
       ...prev,
       claimedAchievements: [...prev.claimedAchievements, achId],
@@ -610,8 +618,9 @@ export default function App() {
 
   const handleClaimAllTrophies = () => {
     soundRef.current?.init();
+    const current = profileRef.current;
     const ready = ACHIEVEMENTS_CATALOG.filter(
-      (a) => a.check(profile) && !profile.claimedAchievements.includes(a.id),
+      (a) => a.check(current) && !current.claimedAchievements.includes(a.id),
     );
     if (ready.length === 0) {
       showToast('NO UNCLAIMED TROPHIES READY YET');
