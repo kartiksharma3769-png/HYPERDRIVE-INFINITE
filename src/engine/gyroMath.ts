@@ -11,7 +11,10 @@ export function getTiltSteering(
   }
   const delta = Math.max(-50, Math.min(50, rawDegrees - baselineDegrees));
   const deadZone = 2.5;
-  const magnitude = Math.max(0, Math.abs(delta) - deadZone) / (24 - deadZone);
+  // Avoid a negative zero result from Math.sign(-delta) * 0:
+  // dead-zone steering must be exactly the neutral value.
+  if (Math.abs(delta) <= deadZone) return { deltaDegrees: delta, steering: 0 };
+  const magnitude = (Math.abs(delta) - deadZone) / (24 - deadZone);
   const normalized = Math.sign(delta) * Math.min(1, magnitude);
   return {
     deltaDegrees: delta,
