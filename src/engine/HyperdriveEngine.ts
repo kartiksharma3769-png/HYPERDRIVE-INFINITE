@@ -30,6 +30,7 @@ import { AdaptiveQualityGuard, environmentPropBudget, recommendInitialQuality, s
 import { chooseHazardFormation, describeClearLane } from './patterns';
 import { sweptHazardContact } from './collision';
 import { FrameTimeWindow } from './frameMetrics';
+import { getTiltSteering } from './gyroMath';
 import { acceptsFlightInput, clampAnalogSteer } from './inputGuard';
 import { getSectorMechanics } from './sectorMechanics';
 import { createSeededRandom, generateLocalRunSeed, getDevRunSeed } from './seededRandom';
@@ -1513,6 +1514,8 @@ export class HyperdriveEngine {
 
   resumeGame(): void {
     if (this.mode !== 'PAUSED') return;
+    // A changed grip/rotation during pause must not instantly turn the ship.
+    if (this.profile.controlScheme === 'GYRO') this.recenterGyro();
     this.mode = 'PLAYING';
     this.lastTime = performance.now();
     this.emitTelemetry(true);
@@ -1603,9 +1606,9 @@ export class HyperdriveEngine {
   setGyroInput(rawAngle: number): void {
     if (!acceptsFlightInput(this.mode) || !Number.isFinite(rawAngle)) return;
     if (this.gyroBaselineGamma === null) this.gyroBaselineGamma = rawAngle;
-    const delta = rawAngle - this.gyroBaselineGamma;
-    this.gyroCurrentAngle = delta;
-    this.analogSteer = Math.max(-1, Math.min(1, delta / 24)) * this.profile.sensitivity;
+    const result = getTiltSteering(rawAngle, this.gyroBaselineGamma, this.profile.sensitivity);
+    this.gyroCurrentAngle = result.deltaDegrees;
+    this.analogSteer = result.steering;
   }
 
   recenterGyro(): void {

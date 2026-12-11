@@ -26,6 +26,8 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 - **Inactive-input safety:** Keyboard, gyro and touch callbacks are rejected outside active flight, with finite/clamped analog steering; regression tests added.
 - **Immediate touch response:** Joystick and slide start steering on pointer down; joystick swipe-up jump uses an edge-triggered latch rather than continuous repetition.
 - **Browser pointer QA:** Portrait Chromium now exercises joystick steering, nitro hold/release, window blur pause and resume input resets; physical multi-finger testing still required.
+- **Gyro stabilization:** Missing sensors ignored; 2.5° dead-zone, bounded sensitivity and automatic gyro recenter after pause/resume. Synthetic browser orientation regressions added; hardware permission and sensor testing remains open.
+- **30-minute soak option:** Manual workflow_dispatch accepts 1,800 seconds for natural browser flight, with existing GPU, JS heap, frame-pacing, warp and restart reports. Not equivalent to a physical device.
 - **Mobile input correctness:** Pointer ownership for steering controls and captured nitro pointer; input reset on pause/restart/background tab/renderer context loss. Requires real touchscreen verification.
 - **Mobile layout:** Compact joystick and action-button sizing for narrow portrait viewports.
 - **QA baseline:** GitHub Actions for TypeScript checking, regression tests and Vite production build; Chromium smoke now includes synthetic WebGL context-loss/restore, paused-state UI and resumed gameplay validation.

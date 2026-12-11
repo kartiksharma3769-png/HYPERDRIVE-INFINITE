@@ -25,3 +25,9 @@ Open the running game on an Android/iPhone browser with `?debugFps=1`. During fl
 
 ## JavaScript memory instrumentation
 With Chromium's `--enable-precise-memory-info`, the soak report records `performance.memory.usedJSHeapSize` when supported. A 96 MiB maximum-minus-minimum growth guard catches gross accumulation during the sampled steady-state window. This is **not** total process RAM or GPU VRAM. Browser GC and warmup affect the range; physical Android/iPhone memory profiling is still required.
+
+## Manual 30-minute synthetic endurance option
+In GitHub Actions open **Extended WebGL game soak** → **Run workflow**, select the `development` branch and choose **1800 seconds**. The default push CI remains 135 seconds; manual dispatch does not imply the longer run has been executed. The 30-minute option measures Chromium SwiftShader in a CI VM, NOT device battery, heat, actual GPU FPS or iOS graphics drivers.
+
+## Gyroscope review
+Motion permission is user-gesture gated on supported iOS devices. With tilt mode selected, missing sensor data is ignored. Relative tilt gets a 2.5-degree dead zone and sensitivity cap; gyro recalibrates on resuming a paused game. A synthetic browser event test checks positive steering and neutral recalibration; device-specific rotation, permissions and sensor availability still require manual QA.

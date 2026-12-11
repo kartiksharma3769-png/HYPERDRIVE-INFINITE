@@ -233,6 +233,7 @@ export default function App() {
         selectMap: (mapId: MapId) => void;
         setQuality: (quality: QualityPreset) => void;
         setDistance: (distance: number) => void;
+        setControlScheme: (scheme: ControlScheme) => void;
       };
     };
     if (import.meta.env.DEV && new URLSearchParams(location.search).get('debugSoak') === '1') {
@@ -254,6 +255,15 @@ export default function App() {
           engine.applyQuality(quality, true);
         },
         setDistance: (distance) => engine.setDebugDistanceForSoak(distance),
+        setControlScheme: (scheme) => {
+          if (!(['JOYSTICK', 'SLIDE', 'GYRO'] as ControlScheme[]).includes(scheme)) {
+            throw new RangeError('Invalid QA steering mode');
+          }
+          engine.recenterGyro();
+          const next = { ...profileRef.current, controlScheme: scheme };
+          profileRef.current = next;
+          engine.updateProfile(next);
+        },
       };
     }
 
@@ -346,7 +356,9 @@ export default function App() {
   useEffect(() => {
     const onDeviceOrientation = (e: DeviceOrientationEvent) => {
       if (profileRef.current.controlScheme !== 'GYRO') return;
-      const rawAngle = window.innerWidth > window.innerHeight ? e.beta || 0 : e.gamma || 0;
+      const rawAngle = window.innerWidth > window.innerHeight ? e.beta : e.gamma;
+      // Missing orientation sensor data must not masquerade as a neutral 0°.
+      if (rawAngle === null || !Number.isFinite(rawAngle)) return;
       engineRef.current?.setGyroInput(rawAngle);
       if (Math.abs(rawAngle) > 10) advanceTutorial('steer');
     };

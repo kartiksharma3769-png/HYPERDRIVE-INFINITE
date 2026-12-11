@@ -8,7 +8,7 @@ import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const requestedSeconds = Number(process.env.SOAK_SECONDS) || 135;
-const seconds = Math.max(90, Math.min(300, requestedSeconds));
+const seconds = Math.max(90, Math.min(1800, requestedSeconds));
 const intervalMs = 5000;
 const maxGpuGeometryGrowth = 220;
 const maxGpuTextureGrowth = 12;

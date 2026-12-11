@@ -77,6 +77,23 @@ try {
   assert(!(await snapshot()).isBoosting,
     'Releasing nitro stops boost');
 
+  // Mock orientation events exercise the actual app listener and gyro engine.
+  // This DOES NOT simulate device sensor quality, permissions or physical rotation.
+  await page.evaluate(() => {
+    window.__hyperdriveSoakControls.setControlScheme('GYRO');
+    const tilt = (gamma) => {
+      const event = new Event('deviceorientation');
+      Object.defineProperty(event, 'gamma', { value: gamma });
+      Object.defineProperty(event, 'beta', { value: null });
+      window.dispatchEvent(event);
+    };
+    tilt(null); // Not a valid sensor sample.
+    tilt(14); // Calibrated neutral.
+    tilt(33); // Positive physical tilt.
+  });
+  await page.waitForTimeout(220);
+  const tilted = await snapshot();
+  assert(tilted.analogSteer > 0.2, 'Synthetic gyro tilt produces steering');
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   await page.waitForFunction(() => window.__hyperdriveDiagnostics?.().mode === 'PAUSED',
     null, { timeout: 5000 });
@@ -88,6 +105,15 @@ try {
   const resumed = await snapshot();
   assert(resumed.analogSteer === 0 && !resumed.isBoosting,
     'Resume does not restore stale steering or nitro inputs');
+  await page.evaluate(() => {
+    const event = new Event('deviceorientation');
+    Object.defineProperty(event, 'gamma', { value: 33 });
+    Object.defineProperty(event, 'beta', { value: null });
+    window.dispatchEvent(event);
+  });
+  await page.waitForTimeout(150);
+  assert(Math.abs((await snapshot()).analogSteer) < 0.001,
+    'After resume, first gyro reading becomes new neutral baseline');
   if (report.errors.length) throw Error('Browser JS errors: ' + report.errors.join(' | '));
   report.status = 'passed';
   console.log('PASS: browser joystick, nitro hold/release, blur pause and safe resume');

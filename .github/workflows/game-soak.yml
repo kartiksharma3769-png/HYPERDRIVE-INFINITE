@@ -9,6 +9,16 @@ on:
       - 'src/engine/**'
       - 'src/App.tsx'
   workflow_dispatch:
+    inputs:
+      duration_seconds:
+        description: 'Natural Zen flight duration; use 1800 for a 30-minute synthetic browser soak'
+        required: true
+        type: choice
+        default: '135'
+        options:
+          - '135'
+          - '600'
+          - '1800'
 
 permissions:
   contents: read
@@ -17,7 +27,7 @@ jobs:
   soak:
     name: Zen endurance, six warps, graphics presets and restarts
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -40,7 +50,7 @@ jobs:
           exit 1
       - name: Run multi-sector graphics and gameplay endurance checks
         env:
-          SOAK_SECONDS: '135'
+          SOAK_SECONDS: ${{ inputs.duration_seconds || '135' }}
         run: node scripts/game-soak.mjs
       - uses: actions/upload-artifact@v4
         if: always()
