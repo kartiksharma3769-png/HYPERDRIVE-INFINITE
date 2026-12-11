@@ -172,6 +172,7 @@ export const MobileLobbyShell: React.FC<MobileLobbyShellProps> = ({
               <button
                 type="button"
                 onClick={onCycleQuality}
+                aria-label={`Graphics quality: ${quality}. Activate to change preset`}
                 className="hud-glass w-12 h-12 rounded-2xl flex flex-col items-center justify-center text-cyan-300 active:scale-95 transition cursor-pointer"
               >
                 <Sparkles className="w-4 h-4" />
@@ -219,6 +220,7 @@ export const MobileLobbyShell: React.FC<MobileLobbyShellProps> = ({
               <button
                 type="button"
                 onClick={onOpenPlayStore}
+                aria-label="Android app download information"
                 className="hud-glass w-12 h-12 rounded-2xl flex flex-col items-center justify-center text-emerald-300 active:scale-95 transition cursor-pointer"
               >
                 <Play className="w-4 h-4" />

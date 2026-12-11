@@ -9,6 +9,7 @@ on:
       - scripts/webgl-recovery.mjs
       - scripts/mobile-controls.mjs
       - scripts/ship-gallery.mjs
+      - scripts/accessibility-smoke.mjs
       - 'src/**'
       - 'tests/**'
       - 'package.json'
@@ -50,6 +51,8 @@ jobs:
         run: node scripts/webgl-recovery.mjs
       - name: Test joystick, nitro, blur pause and resume
         run: node scripts/mobile-controls.mjs
+      - name: Verify keyboard focus and accessible modal semantics
+        run: node scripts/accessibility-smoke.mjs
       - name: Capture all five 3D ship previews and check GPU resource growth
         run: node scripts/ship-gallery.mjs
       - uses: actions/upload-artifact@v4

@@ -50,7 +50,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 modal-backdrop">
-      <div className="hud-glass w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl p-5 pb-safe border-t sm:border border-cyan-400/50 space-y-4 max-h-[90vh] overflow-y-auto custom-scroll sheet-enter">
+      <div role="dialog" aria-modal="true" aria-labelledby="hyperdrive-settings-title" className="hud-glass w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl p-5 pb-safe border-t sm:border border-cyan-400/50 space-y-4 max-h-[90vh] overflow-y-auto custom-scroll sheet-enter">
         <div className="w-10 h-1 bg-slate-600/80 rounded-full mx-auto sm:hidden" />
 
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
@@ -59,7 +59,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <SlidersHorizontal className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-orbitron text-base font-black text-white neon-text-cyan">
+              <h3 id="hyperdrive-settings-title" className="font-orbitron text-base font-black text-white neon-text-cyan">
                 MOBILE &amp; FLIGHT SETTINGS
               </h3>
               <p className="text-[11px] text-slate-400">
@@ -72,6 +72,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close Settings"
+            autoFocus
             className="w-11 h-11 rounded-xl bg-slate-900 border border-slate-700 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -87,6 +88,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <button
               type="button"
               onClick={() => onSelectControlScheme('JOYSTICK')}
+              aria-pressed={profile.controlScheme === 'JOYSTICK'}
               className={`min-h-[82px] p-2.5 rounded-2xl border text-left transition cursor-pointer ${
                 profile.controlScheme === 'JOYSTICK'
                   ? 'border-cyan-400 bg-cyan-500/20'
@@ -103,6 +105,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <button
               type="button"
               onClick={() => onSelectControlScheme('SLIDE')}
+              aria-pressed={profile.controlScheme === 'SLIDE'}
               className={`min-h-[82px] p-2.5 rounded-2xl border text-left transition cursor-pointer ${
                 profile.controlScheme === 'SLIDE'
                   ? 'border-cyan-400 bg-cyan-500/20'
@@ -119,6 +122,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <button
               type="button"
               onClick={() => onSelectControlScheme('GYRO')}
+              aria-pressed={profile.controlScheme === 'GYRO'}
               className={`min-h-[82px] p-2.5 rounded-2xl border text-left transition cursor-pointer ${
                 profile.controlScheme === 'GYRO'
                   ? 'border-cyan-400 bg-cyan-500/20'
@@ -186,6 +190,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <button
             type="button"
             onClick={onToggleHaptics}
+            aria-pressed={profile.haptics}
             className="min-h-[58px] p-3 rounded-2xl bg-slate-900/80 border border-slate-700 flex items-center justify-between text-left active:scale-[0.99] transition cursor-pointer"
           >
             <div>
@@ -206,6 +211,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <button
             type="button"
             onClick={onToggleNitroMode}
+            aria-pressed={profile.nitroToggleMode}
             className="min-h-[58px] p-3 rounded-2xl bg-slate-900/80 border border-slate-700 flex items-center justify-between text-left active:scale-[0.99] transition cursor-pointer"
           >
             <div>
@@ -226,6 +232,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <button
             type="button"
             onClick={onToggleTouchHud}
+            aria-pressed={profile.showTouchHud}
             className="min-h-[58px] p-3 rounded-2xl bg-slate-900/80 border border-slate-700 flex items-center justify-between text-left sm:col-span-2 active:scale-[0.99] transition cursor-pointer"
           >
             <div>

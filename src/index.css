@@ -172,3 +172,26 @@ body,
   box-shadow: 0 0 20px rgba(0, 243, 255, 0.9);
   transition: transform 0.04s linear;
 }
+
+
+/* Accessible interaction contrast without a heavyweight UI blur layer. */
+button:focus-visible,
+input:focus-visible,
+[role="button"]:focus-visible,
+a:focus-visible {
+  outline: 3px solid #7ae9ff;
+  outline-offset: 3px;
+}
+input, textarea, select, [contenteditable="true"] {
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-enter, .callout-item {
+    animation: none !important;
+  }
+  .cyber-btn, .arcade-touch-btn {
+    transition: none !important;
+  }
+}
