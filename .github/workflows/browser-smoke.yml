@@ -24,8 +24,8 @@ jobs:
       - name: Install game dependencies and Playwright
         run: |
           bun install --frozen-lockfile
-          npm install --no-save --ignore-scripts playwright@1
-          npx playwright install --with-deps chromium
+          bun add --dev playwright@1
+          bunx playwright install --with-deps chromium
       - name: Start game dev server
         run: |
           (bun run dev > /tmp/hyperdrive-vite.log 2>&1 &)
