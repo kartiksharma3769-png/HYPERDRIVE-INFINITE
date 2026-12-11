@@ -29,7 +29,7 @@ const report = {
 mkdirSync('artifacts', { recursive: true });
 const browser = await chromium.launch({
   headless: true,
-  args: ['--enable-webgl', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'],
+  args: ['--enable-webgl', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info'],
 });
 const page = await browser.newPage({
   viewport: { width: 390, height: 844 },
@@ -42,7 +42,13 @@ page.on('pageerror', (error) => errors.push(error.message));
 const snapshot = () => page.evaluate(() => {
   const read = window.__hyperdriveDiagnostics;
   if (typeof read !== 'function') throw new Error('Missing dev-only QA diagnostics');
-  return read();
+  const diagnostics = read();
+  // Chromium-only approximate JS heap; null if unavailable.
+  const memory = performance.memory;
+  const jsHeapBytes = Number.isFinite(memory?.usedJSHeapSize) && memory.usedJSHeapSize > 0
+    ? memory.usedJSHeapSize
+    : null;
+  return { ...diagnostics, jsHeapBytes };
 });
 
 function validateCounters(entry) {
@@ -115,6 +121,23 @@ try {
       Math.max(...steady.map((s) => s.frameTimeP99Ms)),
     ],
   };
+  const heapValues = steady
+    .map((sample) => sample.jsHeapBytes)
+    .filter((value) => Number.isFinite(value) && value > 0);
+  if (heapValues.length >= 3) {
+    const heapMin = Math.min(...heapValues);
+    const heapMax = Math.max(...heapValues);
+    const heapMiB = (bytes) => +(bytes / (1024 * 1024)).toFixed(2);
+    report.naturalFlight.jsHeapMiBRange = [heapMiB(heapMin), heapMiB(heapMax)];
+    report.naturalFlight.jsHeapGrowthMiB = heapMiB(heapMax - heapMin);
+    // Detect gross accumulation; this is neither total RAM nor GPU VRAM.
+    if (heapMax - heapMin > 96 * 1024 * 1024) {
+      throw new Error('Unusually large JavaScript heap growth during browser soak');
+    }
+  } else {
+    report.naturalFlight.jsHeapMiBRange = null;
+    report.naturalFlight.jsHeapNote = 'Chromium heap counter unavailable';
+  }
   if (maximumGeometries - baselineGeometries > maxGpuGeometryGrowth ||
       maximumTextures - baselineTextures > maxGpuTextureGrowth) {
     throw new Error('Excessive GPU resource growth during natural flight');
