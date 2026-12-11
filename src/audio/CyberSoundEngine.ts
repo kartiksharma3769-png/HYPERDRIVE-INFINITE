@@ -236,6 +236,25 @@ export class CyberSoundEngine {
     this.playOneShot(osc, gain, now, 0.4);
   }
 
+  /** Two-tone short warning before dense two-lane formations. */
+  playWarning(): void {
+    if (!this.ctx || this.muted || !this.effectsBus) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(440, now);
+    osc.frequency.setValueAtTime(660, now + 0.14);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.11, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.008, now + 0.12);
+    gain.gain.exponentialRampToValueAtTime(0.1, now + 0.16);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.31);
+    osc.connect(gain);
+    gain.connect(this.effectsBus);
+    this.playOneShot(osc, gain, now, 0.33);
+  }
+
   playShieldShatter(): void {
     if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime;

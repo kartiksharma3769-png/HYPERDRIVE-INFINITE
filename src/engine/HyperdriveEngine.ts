@@ -27,7 +27,7 @@ import type {
 import { triggerHaptic } from '../utils/storage';
 import { getSpeedAdjustedObstacleSpacing, getThreatLevel, pickHazardType, type HazardType } from './difficulty';
 import { AdaptiveQualityGuard, environmentPropBudget, recommendInitialQuality, starVertexBudget } from './quality';
-import { chooseHazardFormation } from './patterns';
+import { chooseHazardFormation, describeClearLane } from './patterns';
 import { sweptZoneProximity } from './collision';
 import { FrameTimeWindow } from './frameMetrics';
 import { acceptsFlightInput, clampAnalogSteer } from './inputGuard';
@@ -728,6 +728,13 @@ export class HyperdriveEngine {
       );
       for (const hazard of formation.hazards) {
         this.spawnObstacle(-380, hazard.x, hazard.type);
+      }
+      if (formation.hazards.length > 1) {
+        this.callbacks.onCallout(
+          `BLOCKADE AHEAD — ${describeClearLane(formation.safeLaneIndex)} LANE CLEAR`,
+          'text-amber-300',
+        );
+        this.sound.playWarning();
       }
       this.lastSafeLaneIndex = formation.safeLaneIndex;
       this.previousFormationWasDouble = formation.hazards.length > 1;

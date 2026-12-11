@@ -79,3 +79,9 @@ test('invalid random and stale safe-lane state are rejected', () => {
   assert.throws(() => chooseHazardFormation(2200, 1, false, NaN, 0, 0, 0), RangeError);
   assert.throws(() => chooseHazardFormation(2200, 1, false, 0, -1, 0, 0), RangeError);
 });
+
+test('blockade warning always identifies a real navigable lane', async () => {
+  const { describeClearLane } = await import('../src/engine/patterns');
+  assert.deepEqual([0, 1, 2].map(describeClearLane), ['LEFT', 'CENTER', 'RIGHT']);
+  assert.throws(() => describeClearLane(3), RangeError);
+});

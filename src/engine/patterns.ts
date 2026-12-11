@@ -85,3 +85,13 @@ export function chooseHazardFormation(
     }],
   };
 }
+
+// Proactive advisory for double blockades; lanes are fixed left/center/right.
+export function describeClearLane(safeLaneIndex: number): string {
+  switch (safeLaneIndex) {
+    case 0: return 'LEFT';
+    case 1: return 'CENTER';
+    case 2: return 'RIGHT';
+    default: throw new RangeError('Invalid clear lane');
+  }
+}
