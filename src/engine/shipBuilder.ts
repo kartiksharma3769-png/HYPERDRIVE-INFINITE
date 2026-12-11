@@ -161,6 +161,46 @@ function buildCockpitAndExhaust(
   });
 }
 
+/** Small silhouette and navigation details that inherit the selected livery. */
+function addHullDetail(root: THREE.Group, materials: ShipMaterialSet, shipId: ShipId): void {
+  const spine = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.055, 2.55), materials.hullTrimMat);
+  spine.position.set(0, 0.45, -1.12);
+  root.add(spine);
+
+  const noseBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 8), materials.hullTrimMat);
+  noseBeacon.position.set(0, 0.24, -3.35);
+  root.add(noseBeacon);
+
+  const armored = shipId === 'TITAN';
+  for (const side of [-1, 1]) {
+    const armor = new THREE.Mesh(
+      new THREE.BoxGeometry(armored ? 0.52 : 0.32, armored ? 0.21 : 0.11, armored ? 2.0 : 1.45),
+      materials.hullSecondaryMat,
+    );
+    armor.position.set(side * 0.74, 0.27, 0.02);
+    armor.rotation.y = side * 0.1;
+    root.add(armor);
+
+    const vent = new THREE.Mesh(
+      new THREE.BoxGeometry(0.22, 0.034, 1.05),
+      materials.hullTrimMat,
+    );
+    vent.position.set(side * 0.82, 0.39, 0.24);
+    root.add(vent);
+
+    const wingBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), materials.hullTrimMat);
+    wingBeacon.position.set(side * (shipId === 'TITAN' ? 2.0 : 2.75), 0.18, 0.35);
+    root.add(wingBeacon);
+  }
+
+  if (shipId === 'OMEGA') {
+    const sensor = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.045, 7, 20), materials.hullTrimMat);
+    sensor.rotation.x = Math.PI / 2;
+    sensor.position.set(0, 0.62, -1.1);
+    root.add(sensor);
+  }
+}
+
 export function buildPlayerHoverJet(
   shipMeshGroup: THREE.Group,
   materials: ShipMaterialSet,
@@ -312,5 +352,6 @@ export function buildPlayerHoverJet(
     ]);
   }
 
+  addHullDetail(shipMeshGroup, materials, shipId);
   return parts;
 }
