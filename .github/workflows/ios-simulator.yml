@@ -1,0 +1,55 @@
+name: Build iOS Simulator app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [development]
+    paths:
+      - '.github/workflows/ios-simulator.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  ios-simulator:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+      - name: Check Xcode version
+        run: |
+          xcodebuild -version
+          xcode-select -p
+      - name: Install and build game
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+      - name: Install Capacitor 8 for iOS (CI-only)
+        run: bun add --dev @capacitor/core@^8 @capacitor/cli@^8 @capacitor/ios@^8
+      - name: Generate iOS Swift Package Manager project
+        run: |
+          bunx cap add ios --packagemanager SPM
+          bunx cap sync ios
+      - name: Build unsigned simulator app
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/hyperdrive-ios" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+          ditto -c -k --sequesterRsrc --keepParent \
+            "$RUNNER_TEMP/hyperdrive-ios/Build/Products/Debug-iphonesimulator/App.app" \
+            "$RUNNER_TEMP/hyperdrive-ios-simulator.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hyperdrive-ios-simulator-app
+          path: ${{ runner.temp }}/hyperdrive-ios-simulator.zip
+          if-no-files-found: error
+          retention-days: 7
