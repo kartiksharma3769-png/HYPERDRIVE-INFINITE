@@ -33,6 +33,7 @@ import { FrameTimeWindow } from './frameMetrics';
 import { getTiltSteering } from './gyroMath';
 import { acceptsFlightInput, clampAnalogSteer } from './inputGuard';
 import { getSectorMechanics } from './sectorMechanics';
+import { getSectorPropPose } from './sectorVisuals';
 import { createSeededRandom, generateLocalRunSeed, getDevRunSeed } from './seededRandom';
 import { disposeSceneResources } from './sceneDisposal';
 import {
@@ -931,11 +932,19 @@ export class HyperdriveEngine {
 
     this.dysonCore.rotation.y += dt * 0.25;
     this.dysonRing.rotation.z -= dt * 0.4;
-    for (const prop of this.biomeProps.children) {
+    const seconds = performance.now() * 0.001;
+    for (let i = 0; i < this.biomeProps.children.length; i++) {
+      const prop = this.biomeProps.children[i];
       prop.position.z += dz;
       if (prop.position.z > 26) prop.position.z -= 360;
-      if (this.activePropSector === 'QUANTUM_VOID') prop.rotation.y += dt * 0.35;
-      if (this.activePropSector === 'SOLAR_CORONA') prop.rotation.z += dt * 0.18;
+      const pose = getSectorPropPose(this.activePropSector, i, seconds);
+      // Absolute animated pose, never += bob/rotation: no drift across frame drops.
+      prop.position.y = (prop.userData.baseY as number) + pose.bob;
+      const baseScale = prop.userData.baseScale as number;
+      prop.scale.setScalar(baseScale * pose.scale);
+      prop.rotation.x = pose.pitch;
+      prop.rotation.y = pose.yaw + (prop.userData.baseYaw as number);
+      prop.rotation.z = pose.roll + (prop.userData.baseRoll as number);
     }
   }
 
@@ -1014,6 +1023,10 @@ export class HyperdriveEngine {
       mesh.scale.set(scale, scale, scale);
       if (map.id === 'SOLAR_CORONA') mesh.rotation.y = i * 0.4;
       if (map.id === 'QUANTUM_VOID') mesh.rotation.z = i * 0.17;
+      mesh.userData.baseY = mesh.position.y;
+      mesh.userData.baseScale = scale;
+      mesh.userData.baseYaw = mesh.rotation.y;
+      mesh.userData.baseRoll = mesh.rotation.z;
       this.biomeProps.add(mesh);
     }
   }
