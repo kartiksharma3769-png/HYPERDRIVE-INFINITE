@@ -100,6 +100,7 @@ export interface PlayerProfile {
   showTouchHud: boolean;
   claimedAchievements: string[];
   lastDailyClaim: number;
+  starterGrantClaimed: boolean;
 }
 
 export interface AchievementSpec {

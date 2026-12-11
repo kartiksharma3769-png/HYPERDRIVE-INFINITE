@@ -46,16 +46,21 @@ export const MobileSupplyView: React.FC<MobileSupplyViewProps> = ({
                   HYPERION RESEARCH GRANT
                 </div>
                 <div className="text-[11px] text-slate-300">
-                  Unlimited instant funding drop to unlock ships &amp; upgrades.
+                  One-time ₡ 2,500 starter funding for ships and upgrades.
                 </div>
               </div>
             </div>
             <button
               type="button"
               onClick={onClaimInstantGrant}
-              className="min-h-[44px] w-full sm:w-auto px-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-orbitron text-xs font-black uppercase tracking-wider shrink-0 active:scale-95 transition cursor-pointer"
+              disabled={profile.starterGrantClaimed}
+              className={`min-h-[44px] w-full sm:w-auto px-4 rounded-xl font-orbitron text-xs font-black uppercase tracking-wider shrink-0 transition ${
+                profile.starterGrantClaimed
+                  ? 'bg-slate-700/80 text-slate-300 cursor-not-allowed opacity-75'
+                  : 'bg-emerald-400 hover:bg-emerald-300 text-slate-950 active:scale-95 cursor-pointer'
+              }`}
             >
-              CLAIM +₡ 2,500
+              {profile.starterGrantClaimed ? 'GRANT CLAIMED' : 'CLAIM +₡ 2,500'}
             </button>
           </div>
 

@@ -32,6 +32,7 @@ export function createDefaultProfile(): PlayerProfile {
     showTouchHud: true,
     claimedAchievements: [],
     lastDailyClaim: 0,
+    starterGrantClaimed: false,
   };
 }
 
@@ -52,6 +53,8 @@ export function loadProfile(): PlayerProfile {
     if (!Array.isArray(merged.claimedAchievements)) {
       merged.claimedAchievements = [];
     }
+    // Preserve legacy save progress while adding the one-time grant flag.
+    merged.starterGrantClaimed = parsed.starterGrantClaimed === true;
     if (typeof merged.sensitivity !== 'number' || Number.isNaN(merged.sensitivity)) {
       merged.sensitivity = 1.0;
     }

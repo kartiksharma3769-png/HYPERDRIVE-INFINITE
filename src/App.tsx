@@ -32,6 +32,7 @@ import type {
   ShipId,
   UpgradeId,
 } from './types/game';
+import { claimStarterGrant, STARTER_GRANT_CREDITS } from './utils/rewards';
 import { loadProfile, saveProfile, triggerHaptic } from './utils/storage';
 
 const INITIAL_TELEMETRY: HudTelemetry = {
@@ -382,7 +383,7 @@ export default function App() {
       triggerHaptic(profile.haptics, [18, 25, 18]);
       showToast(`UNLOCKED ${ship.name}!`);
     } else {
-      showToast('INSUFFICIENT CREDITS — CLAIM GRANT IN SUPPLY');
+      showToast('INSUFFICIENT CREDITS — EARN MORE IN FLIGHT OR SUPPLY');
     }
   };
 
@@ -483,18 +484,23 @@ export default function App() {
 
   // Supply & Trophies Handlers
   const handleClaimInstantGrant = () => {
+    if (profileRef.current.starterGrantClaimed) {
+      showToast('STARTER GRANT ALREADY CLAIMED');
+      return;
+    }
     soundRef.current?.init();
-    commitProfile((prev) => ({ ...prev, credits: prev.credits + 2500 }));
+    // Idempotent updater prevents repeated credit awards from rapid clicks.
+    commitProfile(claimStarterGrant);
     soundRef.current?.playPickup('buy');
-    triggerHaptic(profile.haptics, 20);
-    showToast('+₡ 2,500 HYPERION GRANT ADDED!');
+    triggerHaptic(profileRef.current.haptics, 20);
+    showToast(`+₡ ${STARTER_GRANT_CREDITS.toLocaleString()} ONE-TIME STARTER GRANT CLAIMED!`);
   };
 
   const handleClaimDailyCrate = () => {
     soundRef.current?.init();
     const nowDay = Math.floor(Date.now() / (1000 * 60 * 60 * 24));
     if (profile.lastDailyClaim === nowDay) {
-      showToast('DAILY STIPEND ALREADY CLAIMED TODAY — USE GRANT OR PODS!');
+      showToast('DAILY STIPEND ALREADY CLAIMED TODAY');
       return;
     }
     commitProfile((prev) => ({
@@ -510,7 +516,7 @@ export default function App() {
   const handleOpenMysteryPod = () => {
     soundRef.current?.init();
     if (profile.credits < 500) {
-      showToast('NEED ₡ 500 — CLAIM FREE RESEARCH GRANT ABOVE!');
+      showToast('NEED ₡ 500 — EARN MORE CREDITS IN FLIGHT!');
       return;
     }
     const roll = Math.random();
