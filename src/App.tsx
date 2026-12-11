@@ -40,7 +40,8 @@ import {
   purchaseMysteryPod,
   STARTER_GRANT_CREDITS,
 } from './utils/rewards';
-import { loadProfile, saveProfile, triggerHaptic } from './utils/storage';
+import { createDefaultProfile, loadProfile, saveProfile, triggerHaptic } from './utils/storage';
+import { decodeProfileBackup, encodeProfileBackup, MAX_BACKUP_BYTES } from './utils/profileBackup';
 import { advanceTutorialProgress, type TutorialAction } from './utils/tutorial';
 import { TutorialOverlay } from './components/TutorialOverlay';
 
@@ -395,6 +396,34 @@ export default function App() {
     sound.init();
     const isNowMuted = sound.toggleMute();
     setMuted(isNowMuted);
+  };
+
+  const handleExportSave = () => {
+    const url = URL.createObjectURL(new Blob([encodeProfileBackup(profileRef.current)],
+      { type: 'application/json' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'hyperdrive-save-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+    showToast('LOCAL SAVE EXPORTED — KEEP BACKUP PRIVATE');
+  };
+
+  const handleImportSave = async (file: File) => {
+    try {
+      if (file.size > MAX_BACKUP_BYTES) throw Error('Oversized save');
+      const loaded = decodeProfileBackup(await file.text(), createDefaultProfile());
+      if (!window.confirm('Replace your existing local progress with this save backup?')) return;
+      commitProfile(() => loaded);
+      setPreviewShipId(loaded.selectedShip);
+      engineRef.current?.setPreviewShip(loaded.selectedShip);
+      engineRef.current?.setLivery(loaded.selectedLivery);
+      showToast('LOCAL BACKUP RESTORED — NOT CLOUD SYNC');
+    } catch {
+      showToast('INVALID OR UNSUPPORTED GAME SAVE');
+    }
   };
 
   const handleToggleFullscreen = () => {
@@ -878,6 +907,8 @@ export default function App() {
         onToggleNitroMode={handleToggleNitroMode}
         onToggleTouchHud={handleToggleTouchHud}
         onRequestGyroPermission={handleRequestGyroPermission}
+        onExportSave={handleExportSave}
+        onImportSave={handleImportSave}
         onSaveAndApply={() => {
           setSettingsOpen(false);
           showToast('MOBILE FLIGHT CONFIG SAVED');

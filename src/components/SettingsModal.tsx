@@ -1,5 +1,5 @@
 import React from 'react';
-import { Compass, Gamepad2, Hand, SlidersHorizontal, Smartphone, X } from 'lucide-react';
+import { Compass, Download, Gamepad2, Hand, SlidersHorizontal, Smartphone, Upload, X } from 'lucide-react';
 import type { ControlScheme, PlayerProfile } from '../types/game';
 
 interface SettingsModalProps {
@@ -13,6 +13,8 @@ interface SettingsModalProps {
   onToggleTouchHud: () => void;
   onRequestGyroPermission: () => void;
   onSaveAndApply: () => void;
+  onExportSave: () => void;
+  onImportSave: (file: File) => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -26,6 +28,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToggleTouchHud,
   onRequestGyroPermission,
   onSaveAndApply,
+  onExportSave,
+  onImportSave,
 }) => {
   if (!open) return null;
 
@@ -216,6 +220,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {profile.showTouchHud ? 'VISIBLE' : 'HIDDEN'}
             </span>
           </button>
+        </div>
+
+        <div className="rounded-2xl border border-cyan-400/40 bg-slate-950/70 p-3 space-y-2">
+          <div className="font-orbitron text-xs font-bold text-cyan-200">LOCAL SAVE BACKUP</div>
+          <p className="text-[11px] text-slate-400">Manual device transfer. Not online cloud sync.</p>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={onExportSave}
+              className="min-h-[44px] rounded-xl bg-cyan-500/15 border border-cyan-400/50 text-cyan-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer">
+              <Download className="w-4 h-4" /> EXPORT
+            </button>
+            <label htmlFor="hyperdrive-import-backup"
+              className="min-h-[44px] rounded-xl bg-amber-500/15 border border-amber-400/50 text-amber-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer">
+              <Upload className="w-4 h-4" /> IMPORT
+            </label>
+            <input id="hyperdrive-import-backup" type="file" accept=".json,application/json"
+              aria-label="Import local save backup" className="sr-only"
+              onChange={(event) => {
+                const chosen = event.currentTarget.files?.[0];
+                event.currentTarget.value = '';
+                if (chosen) onImportSave(chosen);
+              }} />
+          </div>
         </div>
 
         <button

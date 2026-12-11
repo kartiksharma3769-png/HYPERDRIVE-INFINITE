@@ -6,6 +6,7 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 
 ## Delivered code changes
 
+- **Offline backups:** Versioned profile JSON export/import from settings, size validation, allowlisted IDs, bounded numeric values and confirmation before overwrite. Not cloud sync.
 - **Economy:** One-time ₡2,500 starter grant with saved claim state; daily grant idempotency; mystery pods with disclosed 100% combined odds and non-guaranteed payout.
 - **Memory cleanup:** GPU scene-disposal pass now covers static hangar/rail/grid/star/line assets on engine unmount, with one-time shared-resource disposal and idempotent engine cleanup.
 - **Game engine:** Batched mission-distance updates, reduced obstacle tunneling risk, reused particle materials, per-ship nitro capacity with correct HUD scaling.
