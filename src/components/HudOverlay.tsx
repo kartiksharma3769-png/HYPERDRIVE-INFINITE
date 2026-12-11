@@ -99,7 +99,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
     if (!joyActiveRef.current) return;
     const dx = e.clientX - joyCenterRef.current.x;
     const dy = e.clientY - joyCenterRef.current.y;
-    const maxR = 44;
+    const maxR = Math.max(18, Math.min(44, (joyRef.current?.clientWidth || 128) / 2 - 22));
     const clampedX = Math.max(-maxR, Math.min(maxR, dx));
     const clampedY = Math.max(-maxR, Math.min(maxR, dy));
     setJoyOffset({ x: clampedX, y: clampedY });
@@ -384,9 +384,9 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                     onPointerMove={handleJoyPointerMove}
                     onPointerUp={resetJoy}
                     onPointerCancel={resetJoy}
-                    className="relative w-32 h-32 sm:w-36 sm:h-36 flex items-center justify-center touch-none cursor-grab active:cursor-grabbing"
+                    className="relative w-[clamp(84px,26vw,128px)] h-[clamp(84px,26vw,128px)] sm:w-36 sm:h-36 flex items-center justify-center touch-none cursor-grab active:cursor-grabbing"
                   >
-                    <div className="joystick-base w-28 h-28 sm:w-32 sm:h-32 rounded-full flex items-center justify-center relative">
+                    <div className="joystick-base w-[86%] h-[86%] sm:w-32 sm:h-32 rounded-full flex items-center justify-center relative">
                       <div className="absolute inset-2 rounded-full border border-dashed border-cyan-400/25 pointer-events-none" />
                       <span className="absolute top-1.5 text-[8px] font-orbitron text-cyan-300/70 tracking-widest pointer-events-none">
                         ▲ JUMP
@@ -467,7 +467,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                     e.stopPropagation();
                     onTriggerAbility();
                   }}
-                  className="arcade-touch-btn relative w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 border-purple-400/70 flex flex-col items-center justify-center text-purple-200 cursor-pointer"
+                  className="arcade-touch-btn relative w-[clamp(42px,13vw,56px)] h-[clamp(42px,13vw,56px)] sm:w-16 sm:h-16 rounded-full border-2 border-purple-400/70 flex flex-col items-center justify-center text-purple-200 cursor-pointer"
                 >
                   <svg
                     className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none"
@@ -498,7 +498,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                     e.stopPropagation();
                     onJump();
                   }}
-                  className="arcade-touch-btn w-16 h-16 sm:w-18 sm:h-18 rounded-full border-2 border-cyan-400/80 flex flex-col items-center justify-center text-cyan-200 cursor-pointer"
+                  className="arcade-touch-btn w-[clamp(46px,15vw,64px)] h-[clamp(46px,15vw,64px)] sm:w-18 sm:h-18 rounded-full border-2 border-cyan-400/80 flex flex-col items-center justify-center text-cyan-200 cursor-pointer"
                 >
                   <ChevronsUp className="w-5 h-5 sm:w-6 sm:h-6 text-cyan-300" />
                   <span className="font-orbitron text-[9px] font-black tracking-wider mt-0.5">
@@ -526,7 +526,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                   onPointerLeave={() => {
                     if (!profile.nitroToggleMode) onNitroHold(false);
                   }}
-                  className={`arcade-touch-btn relative w-20 h-20 sm:w-22 sm:h-22 rounded-full border-2 flex flex-col items-center justify-center text-amber-200 cursor-pointer ${
+                  className={`arcade-touch-btn relative w-[clamp(52px,18vw,80px)] h-[clamp(52px,18vw,80px)] sm:w-22 sm:h-22 rounded-full border-2 flex flex-col items-center justify-center text-amber-200 cursor-pointer ${
                     telemetry.isNitroLatched || telemetry.isBoosting
                       ? 'touch-active border-cyan-300 shadow-[0_0_28px_rgba(0,243,255,0.6)]'
                       : 'border-amber-400/90 shadow-[0_0_25px_rgba(255,170,0,0.3)]'
