@@ -26,6 +26,7 @@ import type {
 import { triggerHaptic } from '../utils/storage';
 import { getObstacleSpacing, getThreatLevel, pickHazardType, type HazardType } from './difficulty';
 import { selectBlockadeLanes } from './patterns';
+import { getSectorMechanics } from './sectorMechanics';
 import {
   applyLiveryColors,
   buildPlayerHoverJet,
@@ -551,22 +552,24 @@ export class HyperdriveEngine {
     // Active Flight Gameplay
     const stats = getActiveShipStats(this.profile, this.profile.selectedShip);
     const sector = resolveActiveSector(this.profile.selectedMap, this.distance);
+    const sectorMechanics = getSectorMechanics(sector.map.id);
 
     const wantsNitro = (this.keys.nitro || this.nitroLatched) && this.nitro > 1;
     this.isBoosting = wantsNitro || this.portalBoostTimer > 0;
     if (this.portalBoostTimer > 0) this.portalBoostTimer -= dt;
 
     if (wantsNitro && this.portalBoostTimer <= 0) {
-      this.nitro = Math.max(0, this.nitro - stats.nitroBurnRate * dt);
+      this.nitro = Math.max(0, this.nitro - stats.nitroBurnRate * sectorMechanics.nitroBurnMultiplier * dt);
       if (this.nitro <= 1 && this.nitroLatched) {
         this.nitroLatched = false;
       }
     } else if (!wantsNitro) {
-      this.nitro = Math.min(stats.maxNitro, this.nitro + stats.nitroRegenRate * dt);
+      this.nitro = Math.min(stats.maxNitro, this.nitro + stats.nitroRegenRate * sectorMechanics.nitroRegenMultiplier * dt);
     }
 
     const targetBase = Math.min(stats.maxSpeed, stats.baseSpeed + this.distance * 0.0085);
-    const targetSpeed = this.isBoosting ? targetBase * CONFIG.nitroMultiplier : targetBase;
+    const sectorCruiseSpeed = targetBase * sectorMechanics.speedMultiplier;
+    const targetSpeed = this.isBoosting ? sectorCruiseSpeed * CONFIG.nitroMultiplier : sectorCruiseSpeed;
     this.speed = THREE.MathUtils.damp(this.speed, targetSpeed, 4.5, dt);
 
     const distDelta = this.speed * dt * 0.45;
@@ -610,7 +613,7 @@ export class HyperdriveEngine {
     if (this.keys.right) steerInput += 1;
     steerInput = Math.max(-1.25, Math.min(1.25, steerInput));
 
-    this.shipVelX = THREE.MathUtils.damp(this.shipVelX, steerInput * stats.handling, 10, dt);
+    this.shipVelX = THREE.MathUtils.damp(this.shipVelX, steerInput * stats.handling * sectorMechanics.handlingMultiplier, 10, dt);
     this.shipX += this.shipVelX * dt;
     const maxBound = CONFIG.laneWidth * 0.56;
     this.shipX = Math.max(-maxBound, Math.min(maxBound, this.shipX));
@@ -652,7 +655,7 @@ export class HyperdriveEngine {
     this.scrollEnvironment(this.speed, dt);
 
     this.spawnTimer += dt * this.speed;
-    const spawnSpacing = getObstacleSpacing(this.distance);
+    const spawnSpacing = getObstacleSpacing(this.distance) * sectorMechanics.obstacleSpacingMultiplier;
     if (this.spawnTimer > spawnSpacing) {
       this.spawnTimer -= spawnSpacing;
       const blockade = selectBlockadeLanes(this.distance, Math.random(), Math.random());
