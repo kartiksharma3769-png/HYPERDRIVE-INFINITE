@@ -49,6 +49,7 @@ const INITIAL_TELEMETRY: HudTelemetry = {
   distance: 0,
   runCredits: 0,
   speedKmh: 452,
+  fps: 0,
   combo: 1,
   comboTimer: 0,
   nitro: 100,

@@ -80,6 +80,9 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
   const circum = 182;
   const dashOffset = circum * (1 - abilityPct);
   const nitroPct = nitroFillPercent(telemetry.nitro, telemetry.maxNitro);
+  // Developer/device benchmark: add ?debugFps=1 to the game URL.
+  const showFps = typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('debugFps') === '1';
   const comboPct = Math.max(0, Math.min(100, (telemetry.comboTimer / 4.5) * 100));
   const gyroPct = Math.max(10, Math.min(90, 50 + (telemetry.gyroAngle / 25) * 40));
 
@@ -298,6 +301,13 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
               <span className="truncate">
                 S0{telemetry.sectorIndex} · {telemetry.activeBiomeName}
               </span>
+              {showFps && (
+                <span className={`font-bold tabular-nums whitespace-nowrap ${
+                  telemetry.fps >= 45 ? 'text-emerald-300' : telemetry.fps >= 30 ? 'text-amber-300' : 'text-rose-300'
+                }`}>
+                  {telemetry.fps} FPS
+                </span>
+              )}
               {telemetry.threatLevel > 1 && (
                 <span className="text-amber-300 font-bold whitespace-nowrap">THREAT {telemetry.threatLevel}</span>
               )}

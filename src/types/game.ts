@@ -135,6 +135,7 @@ export interface HudTelemetry {
   distance: number;
   runCredits: number;
   speedKmh: number;
+  fps: number;
   combo: number;
   comboTimer: number;
   nitro: number;

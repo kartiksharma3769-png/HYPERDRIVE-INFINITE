@@ -194,6 +194,9 @@ export class HyperdriveEngine {
   // Loop & context handling
   private frameId = 0;
   private lastTime = performance.now();
+  private sampledFps = 0;
+  private fpsFrames = 0;
+  private fpsElapsed = 0;
   private lastTelemetryEmit = 0;
   private disposed = false;
   private contextLost = false;
@@ -484,8 +487,16 @@ export class HyperdriveEngine {
 
   private tick = (now: number): void => {
     if (this.disposed) return;
-    const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
+    const realDt = Math.max(0.001, (now - this.lastTime) / 1000);
+    const dt = Math.min(0.05, realDt);
     this.lastTime = now;
+    this.fpsElapsed += realDt;
+    this.fpsFrames += 1;
+    if (this.fpsElapsed >= 0.5) {
+      this.sampledFps = Math.round(this.fpsFrames / this.fpsElapsed);
+      this.fpsElapsed = 0;
+      this.fpsFrames = 0;
+    }
 
     this.updateBiomeColors(dt);
 
@@ -1045,6 +1056,7 @@ export class HyperdriveEngine {
       distance: Math.floor(this.distance),
       runCredits: Math.floor(this.runCredits),
       speedKmh: Math.floor(this.speed * 7.8),
+      fps: this.sampledFps,
       combo: this.combo,
       comboTimer: this.comboTimer,
       nitro: this.nitro,
