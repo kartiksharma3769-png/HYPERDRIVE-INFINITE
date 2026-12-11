@@ -21,3 +21,7 @@ The mobile browser smoke workflow runs `scripts/webgl-recovery.mjs`: synthetic l
 
 ## On-device frame pacing overlay
 Open the running game on an Android/iPhone browser with `?debugFps=1`. During flight, the HUD displays FPS and the p95 **frame interval** in milliseconds; p99 is shown on wider screens. Values are from a fixed 180-frame sliding window and refresh twice per second, not after every render. This is frame pacing including browser scheduling, NOT GPU-only rendering time. Compare stable workloads on the same device and quality preset; collect thermal/memory readings separately.
+
+
+## JavaScript memory instrumentation
+With Chromium's `--enable-precise-memory-info`, the soak report records `performance.memory.usedJSHeapSize` when supported. A 96 MiB maximum-minus-minimum growth guard catches gross accumulation during the sampled steady-state window. This is **not** total process RAM or GPU VRAM. Browser GC and warmup affect the range; physical Android/iPhone memory profiling is still required.
