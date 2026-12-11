@@ -6,6 +6,12 @@ on:
     paths:
       - .github/workflows/browser-smoke.yml
       - scripts/browser-smoke.mjs
+      - 'src/**'
+      - 'tests/**'
+      - 'package.json'
+      - 'bun.lock'
+      - 'index.html'
+      - 'vite.config.ts'
   workflow_dispatch:
 
 permissions:
