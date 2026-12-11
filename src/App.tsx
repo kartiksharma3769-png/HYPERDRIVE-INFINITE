@@ -222,7 +222,16 @@ export default function App() {
 
     engineRef.current = engine;
 
+    // Expose read-only diagnostics to local automated tests, never to production builds.
+    const debugWindow = window as Window & {
+      __hyperdriveDiagnostics?: () => ReturnType<HyperdriveEngine['getDiagnostics']>;
+    };
+    if (import.meta.env.DEV && new URLSearchParams(location.search).get('debugSoak') === '1') {
+      debugWindow.__hyperdriveDiagnostics = () => engine.getDiagnostics();
+    }
+
     return () => {
+      delete debugWindow.__hyperdriveDiagnostics;
       engine.dispose();
       sound.dispose();
       engineRef.current = null;

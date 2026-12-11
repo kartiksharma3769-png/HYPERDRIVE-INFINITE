@@ -1218,6 +1218,42 @@ export class HyperdriveEngine {
     });
   }
 
+  /**
+   * Read-only counters for development soak tests. No mutable gameplay references
+   * or browser-sensitive renderer objects escape this method.
+   */
+  getDiagnostics(): {
+    mode: PlayMode;
+    gameMode: GameMode;
+    distance: number;
+    fps: number;
+    obstacles: number;
+    collectibles: number;
+    particles: number;
+    biomeProps: number;
+    gpuGeometries: number;
+    gpuTextures: number;
+    drawCalls: number;
+    triangles: number;
+    contextLost: boolean;
+  } {
+    return {
+      mode: this.mode,
+      gameMode: this.gameMode,
+      distance: Math.floor(this.distance),
+      fps: this.sampledFps,
+      obstacles: this.obstacles.length,
+      collectibles: this.collectibles.length,
+      particles: this.particles.length,
+      biomeProps: this.biomeProps.children.length,
+      gpuGeometries: this.renderer.info.memory.geometries,
+      gpuTextures: this.renderer.info.memory.textures,
+      drawCalls: this.renderer.info.render.calls,
+      triangles: this.renderer.info.render.triangles,
+      contextLost: this.contextLost,
+    };
+  }
+
   // ==================== PUBLIC CONTROLS & API ====================
 
   updateProfile(nextProfile: PlayerProfile): void {
