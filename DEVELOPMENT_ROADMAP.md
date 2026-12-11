@@ -13,6 +13,7 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 - **Environment (first art pass):** Distinct 3D scenery for cyber, foundry, glacier, corona, and void zones, with disposal on sector changes. Still procedural geometry rather than professional assets.
 - **Audio (first audio pass):** Original synthesized lobby/flight soundtrack and mode-aware playback with cleanup. Final cinematic music mix not yet provided.
 - **Training:** Interactive onboarding for steering, jumping, boosting and tactical ability, with saved completion and skip.
+- **Low-end optimization:** Quality-specific visible prop/star budgets; on hardware WebGL, persistent sub-28 FPS triggers stepwise HIGH/ULTRA downgrades with warmup/cooldown and explicit user quality override respected. This is not a real-device FPS claim.
 - **Performance diagnostics:** Optional measured frame-rate overlay (`?debugFps=1`); bounded 180-frame ring with median/p95/p99 frame interval and >50ms spike rate in development soak reports. These are frame scheduling intervals, not GPU timings.
 - **Inactive-input safety:** Keyboard, gyro and touch callbacks are rejected outside active flight, with finite/clamped analog steering; regression tests added.
 - **Mobile input correctness:** Pointer ownership for steering controls and captured nitro pointer; input reset on pause/restart/background tab/renderer context loss. Requires real touchscreen verification.

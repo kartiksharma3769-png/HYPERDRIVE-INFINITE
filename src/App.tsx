@@ -250,7 +250,7 @@ export default function App() {
           if (!(['LOW', 'HIGH', 'ULTRA'] as QualityPreset[]).includes(quality)) {
             throw new RangeError('Unknown QA graphics preset.');
           }
-          engine.applyQuality(quality);
+          engine.applyQuality(quality, true);
         },
         setDistance: (distance) => engine.setDebugDistanceForSoak(distance),
       };
@@ -435,7 +435,7 @@ export default function App() {
   };
 
   const handleSelectQuality = (q: QualityPreset) => {
-    engineRef.current?.applyQuality(q);
+    engineRef.current?.applyQuality(q, true);
     showToast(`GRAPHICS PRESET: ${q}`);
   };
 

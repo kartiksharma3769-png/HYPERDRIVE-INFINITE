@@ -26,7 +26,7 @@ import type {
 } from '../types/game';
 import { triggerHaptic } from '../utils/storage';
 import { getObstacleSpacing, getThreatLevel, pickHazardType, type HazardType } from './difficulty';
-import { recommendInitialQuality } from './quality';
+import { AdaptiveQualityGuard, environmentPropBudget, recommendInitialQuality, starVertexBudget } from './quality';
 import { chooseHazardFormation } from './patterns';
 import { sweptZoneProximity } from './collision';
 import { FrameTimeWindow } from './frameMetrics';
@@ -207,6 +207,8 @@ export class HyperdriveEngine {
   private frameId = 0;
   private lastTime = performance.now();
   private sampledFps = 0;
+  private readonly adaptiveQuality = new AdaptiveQualityGuard();
+  private manualQualityOverride = false;
   private readonly frameTimes = new FrameTimeWindow();
   private frameHudSnapshot = this.frameTimes.snapshot();
   private lastHudFrameTimeRefresh = 0;
@@ -539,6 +541,15 @@ export class HyperdriveEngine {
     this.fpsFrames += 1;
     if (this.fpsElapsed >= 0.5) {
       this.sampledFps = Math.round(this.fpsFrames / this.fpsElapsed);
+      const suggestedQuality = this.adaptiveQuality.observe(
+        this.quality, this.sampledFps, this.fpsElapsed,
+        this.mode === 'PLAYING' && !this.isSoftwareGl && !this.manualQualityOverride &&
+          !this.contextLost,
+      );
+      if (suggestedQuality) {
+        this.applyQuality(suggestedQuality);
+        this.callbacks.onCallout('GRAPHICS AUTO-ADJUSTED FOR SMOOTHER FLIGHT', 'text-cyan-300');
+      }
       this.fpsElapsed = 0;
       this.fpsFrames = 0;
     }
@@ -976,6 +987,7 @@ export class HyperdriveEngine {
 
     for (let i = 0; i < 20; i++) {
       const mesh = new THREE.Mesh(geometry, material);
+      mesh.visible = i < environmentPropBudget(this.quality);
       const side = i % 2 === 0 ? -1 : 1;
       mesh.position.set(side * (17 + (i % 3) * 4), y + (i % 4), -25 - i * 17);
       const scale = 0.75 + (i % 4) * 0.16;
@@ -1360,8 +1372,14 @@ export class HyperdriveEngine {
     applyLiveryColors(this.shipMaterials, liveryId);
   }
 
-  applyQuality(q: QualityPreset): void {
+  applyQuality(q: QualityPreset, manual = false): void {
+    if (manual) this.manualQualityOverride = true;
     this.quality = q;
+    // Dynamic LOD modifies draw counts without rebuilding/discarding scene assets.
+    this.starGeo.setDrawRange(0, starVertexBudget(q));
+    this.biomeProps.children.forEach((prop, index) => {
+      prop.visible = index < environmentPropBudget(q);
+    });
     const dpr = window.devicePixelRatio || 1;
     if (this.isSoftwareGl) {
       this.renderer.setPixelRatio(1);
@@ -1380,7 +1398,7 @@ export class HyperdriveEngine {
   cycleQuality(): QualityPreset {
     const order: QualityPreset[] = ['LOW', 'HIGH', 'ULTRA'];
     const next = order[(order.indexOf(this.quality) + 1) % order.length];
-    this.applyQuality(next);
+    this.applyQuality(next, true);
     return next;
   }
 
@@ -1406,6 +1424,7 @@ export class HyperdriveEngine {
 
     this.mode = 'PLAYING';
     this.frameTimes.reset();
+    this.adaptiveQuality.reset();
     this.frameHudSnapshot = this.frameTimes.snapshot();
     this.lastHudFrameTimeRefresh = 0;
     this.score = 0;
