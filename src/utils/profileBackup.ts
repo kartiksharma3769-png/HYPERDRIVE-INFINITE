@@ -20,15 +20,8 @@ export function encodeProfileBackup(profile: PlayerProfile): string {
   }, null, 2);
 }
 
-export function decodeProfileBackup(input: string, defaults: PlayerProfile): PlayerProfile {
-  if (new TextEncoder().encode(input).byteLength > MAX_BACKUP_BYTES) throw Error('Backup too large');
-  let value: unknown;
-  try { value = JSON.parse(input); } catch { throw Error('Invalid JSON'); }
-  if (!object(value) || value.game !== 'HYPERDRIVE-INFINITE' ||
-      value.version !== PROFILE_BACKUP_VERSION || !object(value.profile)) {
-    throw Error('Unsupported backup format');
-  }
-  const raw = value.profile;
+export function normalizeProfileObject(raw: unknown, defaults: PlayerProfile): PlayerProfile {
+  if (!object(raw)) throw Error('Invalid player profile');
   const ships = unlocks(raw.unlockedShips, SHIPS_CATALOG.map(x => x.id), defaults.unlockedShips);
   const maps = unlocks(raw.unlockedMaps, MAPS_CATALOG.map(x => x.id), defaults.unlockedMaps);
   const liveries = unlocks(raw.unlockedLiveries, LIVERIES_CATALOG.map(x => x.id), defaults.unlockedLiveries);
@@ -73,4 +66,16 @@ export function decodeProfileBackup(input: string, defaults: PlayerProfile): Pla
     starterGrantClaimed: raw.starterGrantClaimed === true,
     tutorialCompleted: raw.tutorialCompleted === true,
   };
+}
+
+export function decodeProfileBackup(input: string, defaults: PlayerProfile): PlayerProfile {
+  if (new TextEncoder().encode(input).byteLength > MAX_BACKUP_BYTES) throw Error('Backup too large');
+  let value: unknown;
+  try { value = JSON.parse(input); } catch { throw Error('Invalid JSON'); }
+  if (!object(value) || value.game !== 'HYPERDRIVE-INFINITE' ||
+      value.version !== PROFILE_BACKUP_VERSION || !object(value.profile)) {
+    throw Error('Unsupported backup format');
+  }
+  const raw = value.profile;
+  return normalizeProfileObject(value.profile, defaults);
 }

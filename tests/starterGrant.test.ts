@@ -51,3 +51,31 @@ test('non-boolean claim markers are ignored on reload', () => {
   data.set(SAVE_KEY, JSON.stringify({ ...createDefaultProfile(), starterGrantClaimed: 'true' }));
   assert.equal(loadProfile().starterGrantClaimed, false);
 });
+
+test('corrupt localStorage values cannot create infinite credits or invalid ship state', () => {
+  data.clear();
+  const malformed = {
+    ...createDefaultProfile(),
+    credits: 'unlimited',
+    highScore: -10,
+    selectedShip: 'NONEXISTENT',
+    unlockedShips: ['UNKNOWN_SHIP'],
+    upgrades: { ...createDefaultProfile().upgrades, thrusters: 900 },
+    contracts: [{ type: 'cores', title: 'CHEAT', target: 0, reward: 1000000, progress: 0 }],
+  };
+  data.set(SAVE_KEY, JSON.stringify(malformed));
+  const loaded = loadProfile();
+  assert.equal(loaded.credits, 1200);
+  assert.equal(loaded.highScore, 0);
+  assert.equal(loaded.selectedShip, 'VALKYRIE');
+  assert.equal(loaded.upgrades.thrusters, 1);
+  assert.equal(loaded.contracts.length, 3);
+});
+
+test('invalid or null JSON profile gracefully falls back to defaults', () => {
+  data.clear();
+  data.set(SAVE_KEY, 'null');
+  assert.equal(loadProfile().credits, 1200);
+  data.set(SAVE_KEY, '{notjson');
+  assert.equal(loadProfile().selectedShip, 'VALKYRIE');
+});
