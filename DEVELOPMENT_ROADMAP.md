@@ -27,7 +27,7 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 - **Mobile layout:** Compact joystick and action-button sizing for narrow portrait viewports.
 - **QA baseline:** GitHub Actions for TypeScript checking, regression tests and Vite production build; Chromium smoke now includes synthetic WebGL context-loss/restore, paused-state UI and resumed gameplay validation.
 - **Extended QA:** Headless Chromium 135-second natural Zen-flight soak, repeated restarts, read-only WebGL/FPS telemetry, and six synthetic 1,000m Dynamic Warp boundaries exercised across LOW/HIGH/ULTRA presets. Report distinguishes real elapsed gameplay from synthetic distance jumps. Automated tests cannot substitute real-device thermal/GPU profiling.
-- **Native packaging (in progress):** Capacitor configuration and Android debug APK workflow; generated builds are not signed store releases.
+- **Native packaging (in progress):** Capacitor config, successful Android debug APK workflow, and successful unsigned iOS simulator app build on macOS CI. Neither is a signed production store release or proof of physical-device compatibility.
 
 ## Open work — retain as project scope
 
