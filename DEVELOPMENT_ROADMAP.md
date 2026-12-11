@@ -6,6 +6,8 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 
 ## Delivered code changes
 
+- **Server-owned wallet grant groundwork:** PostgreSQL ledger has unique account/operation keys; starter and daily rewards grant fixed amounts once, including concurrent claim tests. Not wired to client local economy and not deployed.
+
 - **Cloud client groundwork:** Typed HTTPS/bearer preference sync adapter with idempotency, conflict handling and wallet/score redaction. No configured OIDC provider or automatic game login/sync.
 
 - **Modal navigation safety:** Opening Settings from Pause now hides the underlying pause dialog and restores it when Settings closes; browser regression ensures one active dialog at a time.

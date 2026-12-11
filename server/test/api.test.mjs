@@ -5,7 +5,7 @@ import { validatePreferences } from '../src/preferences.mjs';
 import { RevisionConflict, DuplicateRequest } from '../src/store.mjs';
 
 function memoryStore() {
-  const data=new Map(), keys=new Map();
+  const data=new Map(), keys=new Map(), balances=new Map(), grants=new Set();
   return {
     read: async id=> data.get(id) || {schemaVersion:1,revision:0,updatedAt:null,preferences:{}},
     write: async(id,expected,prefs,key)=>{
@@ -20,7 +20,15 @@ function memoryStore() {
       const saved={schemaVersion:1,revision:revision+1,updatedAt:new Date().toISOString(),preferences:prefs};
       data.set(id,saved);keys.set(id+':'+key,{hash,response:saved});return saved;
     },
-    delete:async id=>{data.delete(id);for(const key of keys.keys())if(key.startsWith(id+':'))keys.delete(key);}
+    readWallet:async id=>({balance:balances.get(id)||0}),
+    claimFixedGrant:async(id,kind)=>{
+      const key=id+':'+kind+':'+(kind==='daily'?new Date().toISOString().slice(0,10):'once');
+      if(grants.has(key))return {claimed:false,grant:0,balance:balances.get(id)||0};
+      grants.add(key);const amount=kind==='starter'?2500:1500;
+      balances.set(id,(balances.get(id)||0)+amount);
+      return {claimed:true,grant:amount,balance:balances.get(id)};
+    },
+    delete:async id=>{data.delete(id);balances.delete(id);for(const key of keys.keys())if(key.startsWith(id+':'))keys.delete(key);}
   };
 }
 const headers=(token,more={})=>({'Authorization':'Bearer '+token,...more});

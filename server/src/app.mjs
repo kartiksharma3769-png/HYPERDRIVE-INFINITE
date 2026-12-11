@@ -25,7 +25,7 @@ export function createApi({ store, authenticate, allowedOrigins = [] }) {
     const origin = req.headers.origin;
     if (origin && !allowedOrigins.includes(origin)) return res.status(403).json(errorBody('origin_not_allowed'));
     if (origin) res.set('Access-Control-Allow-Origin',origin);
-    res.set('Access-Control-Allow-Methods','GET,PUT,DELETE,OPTIONS');
+    res.set('Access-Control-Allow-Methods','GET,PUT,POST,DELETE,OPTIONS');
     res.set('Access-Control-Allow-Headers','Authorization,Content-Type,If-Match,Idempotency-Key,X-Confirm-Delete');
     if(req.method==='OPTIONS') return res.sendStatus(204);
     next();
@@ -44,6 +44,17 @@ export function createApi({ store, authenticate, allowedOrigins = [] }) {
       }
       next();
     }catch{return res.status(401).json(errorBody('invalid_token'));}
+  });
+  app.get('/v1/me/wallet',async(req,res,next)=>{
+    try {res.json(await store.readWallet(res.locals.userId));}catch(error){next(error);}
+  });
+  app.post('/v1/me/wallet/claim-starter',async(req,res,next)=>{
+    try {res.json(await store.claimFixedGrant(res.locals.userId,'starter'));}
+    catch(error){next(error);}
+  });
+  app.post('/v1/me/wallet/claim-daily',async(req,res,next)=>{
+    try {res.json(await store.claimFixedGrant(res.locals.userId,'daily'));}
+    catch(error){next(error);}
   });
   app.get('/v1/me/save',async(req,res,next)=>{
     try {res.json(await store.read(res.locals.userId));} catch(error){next(error);}

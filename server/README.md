@@ -9,3 +9,6 @@ This standalone Node 22+/Express/PostgreSQL service implements OIDC bearer-token
 **Threat model:** Require HTTPS at the ingress, disable unauthenticated access, keep JWT signing managed by the OIDC provider, rotate keys there, and never log bearer tokens. Reverse proxy should apply distributed per-subject and IP rate limits and connection caps. The current endpoint is safe to expose only after these deployment controls are implemented and audited.
 
 GitHub Actions also runs a PostgreSQL 16 service, applies migrations and checks revision isolation, stored responses for idempotent retries, and secure deletion. Production backups and database restore drills are still external requirements.
+
+## Server-owned virtual currency (new foundation)
+The `GET /v1/me/wallet`, `POST /v1/me/wallet/claim-starter` and `POST /v1/me/wallet/claim-daily` routes use authenticated account identity and PostgreSQL atomic unique ledger keys; they never accept a client-supplied reward amount. Starter credit is ₡2,500 once per account; daily credit is ₡1,500 once per server UTC day. These are **not connected to the local game's credits**, and purchases/unlocks and anti-cheat score awards remain to be implemented. Production IP/account limits and identity abuse mitigation require real infrastructure.

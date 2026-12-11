@@ -68,10 +68,43 @@ export function createPgStore(connectionString) {
         client.release();
       }
     },
+    async readWallet(userId) {
+      const result=await pool.query('SELECT balance FROM wallet_balances WHERE user_id=$1',[userId]);
+      return { balance: result.rowCount ? Number(result.rows[0].balance) : 0 };
+    },
+    async claimFixedGrant(userId,kind,day=null) {
+      if (kind !== 'starter' && kind !== 'daily') throw new Error('Unknown grant type');
+      const amount=kind==='starter'?2500:1500;
+      const currentDay=new Date().toISOString().slice(0,10);
+      // Ignore any caller-provided day. Only server UTC determines daily grants.
+      const operationKey=kind==='starter'?'grant:starter:v1':`grant:daily:${currentDay}`;
+      const client=await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const inserted=await client.query(
+          'INSERT INTO wallet_ledger(user_id,operation_key,delta) VALUES($1,$2,$3) ON CONFLICT (user_id,operation_key) DO NOTHING RETURNING id',
+          [userId,operationKey,amount],
+        );
+        if(inserted.rowCount) {
+          await client.query(
+            'INSERT INTO wallet_balances(user_id,balance) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET balance=wallet_balances.balance+EXCLUDED.balance,updated_at=NOW()',
+            [userId,amount],
+          );
+        }
+        const wallet=await client.query('SELECT balance FROM wallet_balances WHERE user_id=$1',[userId]);
+        await client.query('COMMIT');
+        return {claimed:inserted.rowCount>0,grant:inserted.rowCount?amount:0,
+          balance:wallet.rowCount?Number(wallet.rows[0].balance):0};
+      }catch(error) {
+        await client.query('ROLLBACK').catch(()=>{});throw error;
+      }finally {client.release();}
+    },
     async delete(userId) {
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
+        await client.query('DELETE FROM wallet_ledger WHERE user_id=$1',[userId]);
+        await client.query('DELETE FROM wallet_balances WHERE user_id=$1',[userId]);
         await client.query('DELETE FROM cloud_save_idempotency WHERE user_id=$1',[userId]);
         await client.query('DELETE FROM cloud_saves WHERE user_id=$1',[userId]);
         await client.query('COMMIT');

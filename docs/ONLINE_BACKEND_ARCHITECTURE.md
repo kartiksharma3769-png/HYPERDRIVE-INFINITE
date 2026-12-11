@@ -39,7 +39,8 @@
 
 ## Current implementation boundaries
 - Done: gameplay's local spawn seed, one-time local reward idempotency, local backup import/export, and local save normalization.
-- Not done: trusted fixed-timestep replay, hosted authentication, database ledger, leaderboards, cloud sync endpoints, account deletion backend, native-store testing and production operation.
+- Done in code only: PostgreSQL atomic starter/daily grant wallet ledger and authenticated wallet balance endpoints, not yet integrated into the game.
+- Not done: trusted fixed-timestep replay, hosted authentication, verified leaderboards, full progression cloud sync, native-store testing and production operation.
 
 ## Client-side integration foundation (not connected to login yet)
 `src/cloud/cloudPreferences.ts` contains typed GET/PUT methods with bearer token supplied by a future OIDC login flow, HTTPS enforcement, explicit If-Match CAS, idempotency and strict preference-only mapping. It does not store tokens, never silently retry 412 conflicts, and cannot grant local credits or public scores. No provider credentials are configured and this client is **not wired to the game Settings UI**. Production login, server wallet and server-verified leaderboard remain outstanding.
