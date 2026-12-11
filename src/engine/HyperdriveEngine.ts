@@ -124,6 +124,7 @@ export class HyperdriveEngine {
   private biomeProps = new THREE.Group();
   private atmosphere = new THREE.Group();
   private activePropSector: string | null = null;
+  private lastGameplaySector: MapId | null = null;
   private dysonCore: THREE.Mesh;
   private dysonRing: THREE.Mesh;
   private starGeo: THREE.BufferGeometry;
@@ -610,6 +611,18 @@ export class HyperdriveEngine {
     // Active Flight Gameplay
     const stats = getActiveShipStats(this.profile, this.profile.selectedShip);
     const sector = resolveActiveSector(this.profile.selectedMap, this.distance);
+    if (this.lastGameplaySector !== sector.map.id) {
+      this.sound.setSectorTheme(sector.map.id);
+      if (this.lastGameplaySector !== null) {
+        this.sound.playSectorShift();
+        this.shakeIntensity = Math.max(this.shakeIntensity, 0.12);
+        this.callbacks.onCallout(
+          `WARP ARRIVAL — ${sector.map.name.toUpperCase()}`,
+          'text-cyan-300 neon-text-cyan',
+        );
+      }
+      this.lastGameplaySector = sector.map.id;
+    }
     const sectorMechanics = getSectorMechanics(sector.map.id);
 
     const wantsNitro = (this.keys.nitro || this.nitroLatched) && this.nitro > 1;
@@ -1486,6 +1499,7 @@ export class HyperdriveEngine {
     this.lastHudFrameTimeRefresh = 0;
     this.score = 0;
     this.distance = 0;
+    this.lastGameplaySector = null;
     this.threatLevel = 1;
     this.spawnTimer = 0;
     this.runSeed = getDevRunSeed(window.location.search) ?? generateLocalRunSeed();

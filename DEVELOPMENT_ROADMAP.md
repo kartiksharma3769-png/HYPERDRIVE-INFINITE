@@ -6,6 +6,8 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 
 ## Delivered code changes
 
+- **Sector-aware original audio:** Five synthesized sector-specific pitch signatures, warp arrival SFX and in-game transition feedback on resolved biome change. No unlicensed music assets.
+
 - **Accessible portrait UI:** Pause/Settings/GameOver dialogs now have semantic names, initial keyboard focus and screen-reader state for selectable controls; reduced-motion styles and a browser keyboard smoke test added.
 
 - **Backend database integration:** PostgreSQL 16 CI service now verifies real revision-aware preference writes and retry replay responses, not just an in-memory test mock.

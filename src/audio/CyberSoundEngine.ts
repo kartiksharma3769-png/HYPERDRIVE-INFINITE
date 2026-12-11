@@ -1,4 +1,6 @@
 import { clampAudioLevel, musicGainForLevel } from './audioMix';
+import { sectorPitchMultiplier } from './sectorSound';
+import type { MapId } from '../types/game';
 
 export type SoundtrackMode = 'MENU' | 'FLIGHT' | 'PAUSED' | 'GAMEOVER';
 
@@ -24,6 +26,7 @@ export class CyberSoundEngine {
   private soundtrackInterval: number | null = null;
   private soundtrackMode: SoundtrackMode = 'MENU';
   private soundtrackStep = 0;
+  private activeSector: MapId = 'CYBER_GRID';
 
   init(): void {
     if (this.ctx) {
@@ -81,6 +84,10 @@ export class CyberSoundEngine {
     return this.muted;
   }
 
+  setSectorTheme(sector: MapId): void {
+    this.activeSector = sector;
+  }
+
   toggleMute(): boolean {
     this.muted = !this.muted;
     this.updateMixGains();
@@ -128,7 +135,7 @@ export class CyberSoundEngine {
     const filter = this.ctx.createBiquadFilter();
     const noteGain = this.ctx.createGain();
     osc.type = flying ? 'sawtooth' : 'triangle';
-    osc.frequency.setValueAtTime(frequency, now);
+    osc.frequency.setValueAtTime(frequency * sectorPitchMultiplier(this.activeSector), now);
     filter.type = 'lowpass';
     filter.frequency.value = flying ? 900 : 650;
     noteGain.gain.setValueAtTime(0.0001, now);
@@ -237,6 +244,23 @@ export class CyberSoundEngine {
   }
 
   /** Two-tone short warning before dense two-lane formations. */
+  /** Original warp arrival cue, layered safely on the existing effects bus. */
+  playSectorShift(): void {
+    if (!this.ctx || this.muted || !this.effectsBus) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(240, now);
+    osc.frequency.exponentialRampToValueAtTime(920, now + 0.36);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.1, now + 0.035);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.39);
+    osc.connect(gain);
+    gain.connect(this.effectsBus);
+    this.playOneShot(osc, gain, now, 0.4);
+  }
+
   playWarning(): void {
     if (!this.ctx || this.muted || !this.effectsBus) return;
     const now = this.ctx.currentTime;
