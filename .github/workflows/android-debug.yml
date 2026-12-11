@@ -25,7 +25,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
+      - name: Verify preinstalled Android SDK
+        run: |
+          test -d "${ANDROID_HOME}" || (echo "Missing Android SDK on runner" && exit 1)
+          echo "Android SDK: ${ANDROID_HOME}"
 
       - name: Install game dependencies
         run: bun install --frozen-lockfile
