@@ -6,6 +6,12 @@ on:
     branches: [development]
     paths:
       - '.github/workflows/ios-simulator.yml'
+      - 'src/**'
+      - 'package.json'
+      - 'bun.lock'
+      - 'capacitor.config.json'
+      - 'index.html'
+      - 'vite.config.ts'
 
 permissions:
   contents: read
