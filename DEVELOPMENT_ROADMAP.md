@@ -8,7 +8,7 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 
 - **Economy:** One-time ₡2,500 starter grant with saved claim state; daily grant idempotency; mystery pods with disclosed 100% combined odds and non-guaranteed payout.
 - **Game engine:** Batched mission-distance updates, reduced obstacle tunneling risk, reused particle materials, per-ship nitro capacity with correct HUD scaling.
-- **Gameplay:** Eight progressive difficulty tiers, mine and drone hazards, threat-level telemetry and HUD.
+- **Gameplay:** Eight progressive difficulty tiers, mine and drone hazards, threat-level telemetry and HUD. Planned corridor-safe single/twin/mixed obstacle formations with a recovery row after double blockades; moving crushers constrained to preserve the advertised clear lane.
 - **Sector mechanics (first pass):** Foundry changes hazard density; Glacier changes handling/nitro recovery; Corona modifies speed and nitro heat; Void increases speed/density. Dynamic Warp inherits the resolved active biome. Requires device balancing.
 - **Environment (first art pass):** Distinct 3D scenery for cyber, foundry, glacier, corona, and void zones, with disposal on sector changes. Still procedural geometry rather than professional assets.
 - **Audio (first audio pass):** Original synthesized lobby/flight soundtrack and mode-aware playback with cleanup. Final cinematic music mix not yet provided.
@@ -32,7 +32,7 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 
 ### P1 — Game feel and variety
 - Tune difficulty pacing using actual playtest results, not only static formulas.
-- Add more handcrafted hazard patterns, meaningful choices and audiovisual feedback.
+- Extend scripted obstacle sequences, branching rewards, and audiovisual feedback beyond the current corridor-safe single/twin/mixed formation planner; playtest the reaction-time window at maximum ship speed.
 - Balance and extend first-pass sector mechanics (weather, hazards, power-up behavior) through actual device playtests.
 - Improve camera stability, impact feedback, motion, ship handling and tutorial clarity.
 

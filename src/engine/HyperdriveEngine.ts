@@ -27,7 +27,7 @@ import type {
 import { triggerHaptic } from '../utils/storage';
 import { getObstacleSpacing, getThreatLevel, pickHazardType, type HazardType } from './difficulty';
 import { recommendInitialQuality } from './quality';
-import { selectBlockadeLanes } from './patterns';
+import { chooseHazardFormation } from './patterns';
 import { sweptZoneProximity } from './collision';
 import { FrameTimeWindow } from './frameMetrics';
 import { acceptsFlightInput, clampAnalogSteer } from './inputGuard';
@@ -177,6 +177,8 @@ export class HyperdriveEngine {
   private abilityActiveTimer = 0;
   private shakeIntensity = 0;
   private spawnTimer = 0;
+  private lastSafeLaneIndex = 1;
+  private previousFormationWasDouble = false;
   private threatLevel = 1;
   private pendingDistanceContract = 0;
   private distanceContractFlushTimer = 0;
@@ -693,12 +695,20 @@ export class HyperdriveEngine {
     const spawnSpacing = getObstacleSpacing(this.distance) * sectorMechanics.obstacleSpacingMultiplier;
     if (this.spawnTimer > spawnSpacing) {
       this.spawnTimer -= spawnSpacing;
-      const blockade = selectBlockadeLanes(this.distance, Math.random(), Math.random());
-      if (blockade) {
-        for (const x of blockade) this.spawnObstacle(-380, x, 'PILLAR');
-      } else {
-        this.spawnObstacle(-380);
+      const formation = chooseHazardFormation(
+        this.distance,
+        this.lastSafeLaneIndex,
+        this.previousFormationWasDouble,
+        Math.random(),
+        Math.random(),
+        Math.random(),
+        Math.random(),
+      );
+      for (const hazard of formation.hazards) {
+        this.spawnObstacle(-380, hazard.x, hazard.type);
       }
+      this.lastSafeLaneIndex = formation.safeLaneIndex;
+      this.previousFormationWasDouble = formation.hazards.length > 1;
       if (Math.random() < 0.68) this.spawnCollectible(-400);
     }
 
@@ -710,7 +720,7 @@ export class HyperdriveEngine {
       const previousObstacleX = obs.group.position.x;
       obs.group.position.z += this.speed * dt;
       if (obs.type === 'CRUSHER' || obs.type === 'DRONE') {
-        const amplitude = obs.type === 'DRONE' ? 2.4 : 3.5;
+        const amplitude = obs.type === 'DRONE' ? 2.4 : 2.5;
         obs.group.position.x = obs.baseX + Math.sin(now * 0.003 + obs.phase) * amplitude;
       }
       if (obs.type === 'MINE') obs.group.rotation.y += dt * 2.0;
@@ -1051,7 +1061,7 @@ export class HyperdriveEngine {
       wings.position.y = 1.86;
       group.add(fuselage, wings);
     } else {
-      xPos = (Math.random() - 0.5) * (halfLane * 1.2);
+      xPos = forcedX ?? (Math.random() - 0.5) * (halfLane * 1.2);
       width = 3.2;
       height = 5.2;
       const pillar = new THREE.Mesh(
@@ -1388,6 +1398,8 @@ export class HyperdriveEngine {
     this.distance = 0;
     this.threatLevel = 1;
     this.spawnTimer = 0;
+    this.lastSafeLaneIndex = 1;
+    this.previousFormationWasDouble = false;
     this.runCredits = 0;
     this.pendingDistanceContract = 0;
     this.distanceContractFlushTimer = 0;
