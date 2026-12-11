@@ -38,6 +38,15 @@ try {
   const cx = bounds.x + bounds.width / 2;
   const cy = bounds.y + bounds.height / 2;
   const before = await snapshot();
+  // A press at an offset should immediately steer, even before the first move.
+  await page.mouse.move(cx + bounds.width * 0.3, cy);
+  await page.mouse.down();
+  await page.waitForTimeout(200);
+  assert((await snapshot()).analogSteer > 0.1,
+    'Offset joystick press steers immediately without dragging');
+  await page.mouse.up();
+  await page.waitForTimeout(150);
+
   await page.mouse.move(cx, cy);
   await page.mouse.down();
   await page.mouse.move(cx + bounds.width * 0.35, cy, { steps: 5 });

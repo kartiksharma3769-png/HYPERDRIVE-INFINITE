@@ -53,6 +53,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 }) => {
   const joyRef = useRef<HTMLDivElement | null>(null);
   const joyPointerRef = useRef<number | null>(null);
+  const joyJumpLatchedRef = useRef(false);
   const joyCenterRef = useRef({ x: 0, y: 0 });
   const [joyOffset, setJoyOffset] = useState({ x: 0, y: 0 });
 
@@ -95,6 +96,8 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
     const rect = joyRef.current.getBoundingClientRect();
     joyCenterRef.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     joyRef.current.setPointerCapture(e.pointerId);
+    // Direct touch at an off-centre position should steer without requiring a drag.
+    handleJoyPointerMove(e);
   };
 
   const handleJoyPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -106,12 +109,18 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
     const clampedY = Math.max(-maxR, Math.min(maxR, dy));
     setJoyOffset({ x: clampedX, y: clampedY });
     onAnalogSteer((clampedX / maxR) * profile.sensitivity);
-    if (dy < -34) onJump();
+    if (dy < -34 && !joyJumpLatchedRef.current) {
+      joyJumpLatchedRef.current = true;
+      onJump();
+    } else if (dy > -18) {
+      joyJumpLatchedRef.current = false;
+    }
   };
 
   const resetJoy = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isPointerOwner(joyPointerRef.current, e.pointerId)) return;
     joyPointerRef.current = null;
+    joyJumpLatchedRef.current = false;
     setJoyOffset({ x: 0, y: 0 });
     onAnalogSteer(0);
   };
@@ -122,6 +131,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
     slidePointerRef.current = claimPointer(slidePointerRef.current, e.pointerId);
     slideStartYRef.current = e.clientY;
     slideRef.current.setPointerCapture(e.pointerId);
+    handleSlidePointerMove(e);
   };
 
   const handleSlidePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
