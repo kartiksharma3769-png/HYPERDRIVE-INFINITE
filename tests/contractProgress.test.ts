@@ -4,6 +4,12 @@ import { advanceContractProgress } from '../src/utils/contractProgress';
 import { createDefaultProfile } from '../src/utils/storage';
 import type { ContractItem, PlayerProfile } from '../src/types/game';
 
+// This pure transaction test creates a default profile outside the browser.
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  value: { getItem: () => null },
+});
+
 const makeProfile = (): PlayerProfile => ({
   ...createDefaultProfile(),
   credits: 1500,
