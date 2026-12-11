@@ -1291,6 +1291,11 @@ export class HyperdriveEngine {
     frameTimeMaxMs: number;
     frameOver50MsPercent: number;
     frameSampleCount: number;
+    shipX: number;
+    shipY: number;
+    analogSteer: number;
+    nitro: number;
+    isBoosting: boolean;
     runSeed: number;
     selectedMap: MapId;
     activeSector: MapId;
@@ -1321,6 +1326,11 @@ export class HyperdriveEngine {
       frameTimeMaxMs: frameTiming.maxMs,
       frameOver50MsPercent: frameTiming.over50MsPercent,
       frameSampleCount: frameTiming.samples,
+      shipX: this.shipX,
+      shipY: this.shipY,
+      analogSteer: this.analogSteer,
+      nitro: this.nitro,
+      isBoosting: this.isBoosting,
       runSeed: this.runSeed,
       selectedMap: this.profile.selectedMap,
       activeSector: map.id,
