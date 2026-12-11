@@ -22,6 +22,15 @@ try {
   if(!await page.evaluate(()=>document.activeElement?.textContent?.includes('RESUME FLIGHT'))) {
     throw Error('Pause dialog did not focus Resume');
   }
+  await pause.getByRole('button',{name:/SETTINGS/i}).click();
+  const inFlightSettings=page.getByRole('dialog',{name:/MOBILE.*FLIGHT SETTINGS/i});
+  await inFlightSettings.waitFor();
+  if(await page.getByRole('dialog').count()!==1) {
+    throw Error('Pause/settings produced competing modal dialogs');
+  }
+  await page.keyboard.press('Escape');
+  await inFlightSettings.waitFor({state:'hidden'});
+  await pause.waitFor();
   await page.keyboard.press('Escape');
   await pause.waitFor({state:'hidden'});
   await page.waitForFunction(()=>window.__hyperdriveDiagnostics?.()?.mode==='PLAYING');

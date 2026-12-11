@@ -6,6 +6,8 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 
 ## Delivered code changes
 
+- **Modal navigation safety:** Opening Settings from Pause now hides the underlying pause dialog and restores it when Settings closes; browser regression ensures one active dialog at a time.
+
 - **Release safety automation:** Production build checks manifest/icon integrity and PWA offline reload in headless Chromium after service-worker cache warmup. Native signing, store approval and physical-device release verification remain external.
 
 - **Run payout idempotency:** On early lobby exit, run credits are consumed before applying the wallet update; duplicate taps cannot re-grant the same credits. Game-over settlement now rejects repeated collision-completion callbacks.

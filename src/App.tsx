@@ -922,7 +922,7 @@ export default function App() {
 
       {/* Mobile Pause Bottom-Sheet */}
       <PauseModal
-        visible={telemetry.mode === 'PAUSED'}
+        visible={telemetry.mode === 'PAUSED' && !settingsOpen}
         profile={profile}
         quality={telemetry.quality}
         onSelectControlScheme={handleSelectControlScheme}
