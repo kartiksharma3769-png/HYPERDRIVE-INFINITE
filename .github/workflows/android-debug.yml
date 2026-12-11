@@ -5,8 +5,13 @@ on:
   push:
     branches: [development]
     paths:
-      - capacitor.config.json
-      - .github/workflows/android-debug.yml
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'package.json'
+      - 'bun.lock'
+      - 'capacitor.config.json'
+      - '.github/workflows/android-debug.yml'
 
 permissions:
   contents: read
