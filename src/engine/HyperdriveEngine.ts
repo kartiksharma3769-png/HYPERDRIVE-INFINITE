@@ -25,6 +25,7 @@ import type {
 } from '../types/game';
 import { triggerHaptic } from '../utils/storage';
 import { getObstacleSpacing, getThreatLevel, pickHazardType, type HazardType } from './difficulty';
+import { selectBlockadeLanes } from './patterns';
 import {
   applyLiveryColors,
   buildPlayerHoverJet,
@@ -654,7 +655,12 @@ export class HyperdriveEngine {
     const spawnSpacing = getObstacleSpacing(this.distance);
     if (this.spawnTimer > spawnSpacing) {
       this.spawnTimer -= spawnSpacing;
-      this.spawnObstacle(-380);
+      const blockade = selectBlockadeLanes(this.distance, Math.random(), Math.random());
+      if (blockade) {
+        for (const x of blockade) this.spawnObstacle(-380, x, 'PILLAR');
+      } else {
+        this.spawnObstacle(-380);
+      }
       if (Math.random() < 0.68) this.spawnCollectible(-400);
     }
 
@@ -940,11 +946,11 @@ export class HyperdriveEngine {
     (this.dysonRing.material as THREE.MeshBasicMaterial).color.lerp(this.tmpGrid, dt * 3.0);
   }
 
-  private spawnObstacle(zPos: number): void {
-    const type = pickHazardType(this.distance, Math.random());
+  private spawnObstacle(zPos: number, forcedX?: number, forcedType?: HazardType): void {
+    const type = forcedType ?? pickHazardType(this.distance, Math.random());
     const group = new THREE.Group();
     const halfLane = CONFIG.laneWidth * 0.52;
-    let xPos = (Math.random() - 0.5) * (halfLane * 1.75);
+    let xPos = forcedX ?? (Math.random() - 0.5) * (halfLane * 1.75);
     let width = 3.2;
     let height = 3.2;
 
