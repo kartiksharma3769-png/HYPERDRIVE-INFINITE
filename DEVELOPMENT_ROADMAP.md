@@ -63,6 +63,7 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 - Signing credentials, production AAB/IPA and store enrollment are external dependencies.
 
 ### P0 — Online and cloud infrastructure (not implemented)
+- [Online leaderboard/cloud-save architecture contract](docs/ONLINE_BACKEND_ARCHITECTURE.md) defines trust, sync and deployment acceptance gates; not a deployed service.
 - Choose and configure a hosted backend, database, domain and authentication provider.
 - Implement secure identity, account deletion/export, server-authoritative score submission.
 - Add anti-cheat telemetry/proofs, rate limiting, moderation and leaderboard privacy controls.
