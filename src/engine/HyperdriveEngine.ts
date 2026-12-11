@@ -25,6 +25,7 @@ import type {
 } from '../types/game';
 import { triggerHaptic } from '../utils/storage';
 import { getObstacleSpacing, getThreatLevel, pickHazardType, type HazardType } from './difficulty';
+import { recommendInitialQuality } from './quality';
 import { selectBlockadeLanes } from './patterns';
 import { getSectorMechanics } from './sectorMechanics';
 import {
@@ -407,7 +408,15 @@ export class HyperdriveEngine {
       this.renderer.compile(this.scene, this.camera);
     }
 
-    this.applyQuality('ULTRA');
+    const memoryGb = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+    this.applyQuality(recommendInitialQuality({
+      softwareRenderer: this.isSoftwareGl,
+      viewportWidth: width,
+      viewportHeight: height,
+      devicePixelRatio: window.devicePixelRatio || 1,
+      deviceMemoryGb: memoryGb,
+      hardwareConcurrency: navigator.hardwareConcurrency,
+    }));
 
     window.addEventListener('resize', this.handleResize);
     this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost);
