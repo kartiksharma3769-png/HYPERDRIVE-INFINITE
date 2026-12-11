@@ -23,6 +23,7 @@ import type {
   ShipId,
 } from '../types/game';
 import { triggerHaptic } from '../utils/storage';
+import { getObstacleSpacing, getThreatLevel, pickHazardType, type HazardType } from './difficulty';
 import {
   applyLiveryColors,
   buildPlayerHoverJet,
@@ -34,7 +35,7 @@ import {
 
 interface ObstacleEntity {
   group: THREE.Group;
-  type: 'HURDLE' | 'PILLAR' | 'CRUSHER' | 'GATE';
+  type: HazardType;
   baseX: number;
   width: number;
   height: number;
@@ -166,6 +167,7 @@ export class HyperdriveEngine {
   private abilityActiveTimer = 0;
   private shakeIntensity = 0;
   private spawnTimer = 0;
+  private threatLevel = 1;
   private pendingDistanceContract = 0;
   private distanceContractFlushTimer = 0;
   private endReason = 'HULL INTEGRITY COMPROMISED';
@@ -553,6 +555,11 @@ export class HyperdriveEngine {
     const distDelta = this.speed * dt * 0.45;
     this.distance += distDelta;
     this.score += distDelta * 12 * this.combo;
+    const currentThreatLevel = getThreatLevel(this.distance);
+    if (currentThreatLevel > this.threatLevel) {
+      this.threatLevel = currentThreatLevel;
+      this.callbacks.onCallout(`THREAT LEVEL ${currentThreatLevel} — NEW HAZARDS ONLINE`, 'text-amber-300 neon-text-gold');
+    }
     // Batch distance-contract updates to avoid React state changes every render frame.
     this.pendingDistanceContract += distDelta;
     this.distanceContractFlushTimer += dt;
@@ -628,8 +635,9 @@ export class HyperdriveEngine {
     this.scrollEnvironment(this.speed, dt);
 
     this.spawnTimer += dt * this.speed;
-    if (this.spawnTimer > 38) {
-      this.spawnTimer = 0;
+    const spawnSpacing = getObstacleSpacing(this.distance);
+    if (this.spawnTimer > spawnSpacing) {
+      this.spawnTimer -= spawnSpacing;
       this.spawnObstacle(-380);
       if (Math.random() < 0.68) this.spawnCollectible(-400);
     }
@@ -640,9 +648,11 @@ export class HyperdriveEngine {
       const obs = this.obstacles[i];
       const previousZ = obs.group.position.z;
       obs.group.position.z += this.speed * dt;
-      if (obs.type === 'CRUSHER') {
-        obs.group.position.x = obs.baseX + Math.sin(now * 0.003 + obs.phase) * 3.5;
+      if (obs.type === 'CRUSHER' || obs.type === 'DRONE') {
+        const amplitude = obs.type === 'DRONE' ? 2.4 : 3.5;
+        obs.group.position.x = obs.baseX + Math.sin(now * 0.003 + obs.phase) * amplitude;
       }
+      if (obs.type === 'MINE') obs.group.rotation.y += dt * 2.0;
 
       // Sweep across the collision zone, preventing tunneling during fast or dropped frames.
       const entersCollisionZone = previousZ <= 1.85 && obs.group.position.z >= -1.85;
@@ -830,8 +840,7 @@ export class HyperdriveEngine {
   }
 
   private spawnObstacle(zPos: number): void {
-    const types: ObstacleEntity['type'][] = ['HURDLE', 'PILLAR', 'CRUSHER', 'GATE'];
-    const type = types[Math.floor(Math.random() * types.length)];
+    const type = pickHazardType(this.distance, Math.random());
     const group = new THREE.Group();
     const halfLane = CONFIG.laneWidth * 0.52;
     let xPos = (Math.random() - 0.5) * (halfLane * 1.75);
@@ -869,6 +878,23 @@ export class HyperdriveEngine {
       const block = new THREE.Mesh(new THREE.OctahedronGeometry(1.45, 0), this.obstacleGlowMat);
       block.position.y = 2.0;
       group.add(block);
+    } else if (type === 'MINE') {
+      width = 2.8;
+      height = 2.75;
+      const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1.15, 0), this.obstacleGlowMat);
+      core.position.y = 1.55;
+      const outerRing = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.12, 8, 20), this.obstacleDarkMat);
+      outerRing.rotation.x = Math.PI / 2;
+      outerRing.position.y = 1.55;
+      group.add(core, outerRing);
+    } else if (type === 'DRONE') {
+      width = 3.6;
+      height = 2.75;
+      const fuselage = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.52, 2.3), this.obstacleDarkMat);
+      fuselage.position.y = 1.95;
+      const wings = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, 0.65), this.obstacleGlowMat);
+      wings.position.y = 1.86;
+      group.add(fuselage, wings);
     } else {
       xPos = (Math.random() - 0.5) * (halfLane * 1.2);
       width = 3.2;
@@ -1022,6 +1048,7 @@ export class HyperdriveEngine {
       combo: this.combo,
       comboTimer: this.comboTimer,
       nitro: this.nitro,
+      threatLevel: this.threatLevel,
       maxNitro: getActiveShipStats(this.profile).maxNitro,
       isBoosting: this.isBoosting,
       isCloaked: this.profile.selectedAbility === 'CLOAK' && this.abilityActiveTimer > 0,
@@ -1124,6 +1151,8 @@ export class HyperdriveEngine {
     this.mode = 'PLAYING';
     this.score = 0;
     this.distance = 0;
+    this.threatLevel = 1;
+    this.spawnTimer = 0;
     this.runCredits = 0;
     this.pendingDistanceContract = 0;
     this.distanceContractFlushTimer = 0;

@@ -139,6 +139,7 @@ export interface HudTelemetry {
   comboTimer: number;
   nitro: number;
   maxNitro: number;
+  threatLevel: number;
   isBoosting: boolean;
   isCloaked: boolean;
   shieldCharges: number;

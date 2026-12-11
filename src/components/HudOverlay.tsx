@@ -298,6 +298,9 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
               <span className="truncate">
                 S0{telemetry.sectorIndex} · {telemetry.activeBiomeName}
               </span>
+              {telemetry.threatLevel > 1 && (
+                <span className="text-amber-300 font-bold whitespace-nowrap">THREAT {telemetry.threatLevel}</span>
+              )}
               <span className="sm:hidden text-emerald-300 font-bold flex items-center gap-0.5 shrink-0">
                 <Shield className="w-3 h-3" />
                 {telemetry.gameMode === 'ZEN' ? 'ZEN' : `x${telemetry.shieldCharges}`}

@@ -53,6 +53,7 @@ const INITIAL_TELEMETRY: HudTelemetry = {
   comboTimer: 0,
   nitro: 100,
   maxNitro: 100,
+  threatLevel: 1,
   isBoosting: false,
   isCloaked: false,
   shieldCharges: 1,
