@@ -722,9 +722,10 @@ export default function App() {
         </div>
       </div>
 
-      {/* In-Game Mobile Flight HUD Overlay */}
+      {/* Unmount flight controls outside active play: no invisible touch targets beneath dialogs. */}
+      {telemetry.mode === 'PLAYING' && (
       <HudOverlay
-        visible={telemetry.mode === 'PLAYING'}
+        visible={true}
         telemetry={telemetry}
         profile={profile}
         muted={muted}
@@ -757,6 +758,7 @@ export default function App() {
           if (telemetry.mode === 'PLAYING') advanceTutorial('nitro');
         }}
       />
+      )}
 
       <TutorialOverlay
         visible={telemetry.mode === 'PLAYING' && !profile.tutorialCompleted}
