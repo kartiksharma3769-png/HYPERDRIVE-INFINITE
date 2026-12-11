@@ -16,6 +16,7 @@ import type {
   GameMode,
   HudTelemetry,
   LiveryId,
+  MapId,
   MapSpec,
   MenuView,
   PlayerProfile,
