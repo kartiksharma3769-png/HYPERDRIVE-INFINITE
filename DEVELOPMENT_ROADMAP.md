@@ -6,6 +6,8 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 
 ## Delivered code changes
 
+- **Contract persistence bug fix:** Partial mission progress now saves to localStorage on every advancement; pure immutable transaction tests prevent invalid or repeated completion rewards.
+
 - **Offline backups:** Versioned profile JSON export/import from settings, size validation, allowlisted IDs, bounded numeric values and confirmation before overwrite. Not cloud sync.
 - **Save corruption guard:** Existing localStorage saves use the same numeric/ID/contract validation as imported backups; legacy grant marker handled safely.
 - **Economy:** One-time ₡2,500 starter grant with saved claim state; daily grant idempotency; mystery pods with disclosed 100% combined odds and non-guaranteed payout.

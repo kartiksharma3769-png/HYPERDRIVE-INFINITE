@@ -44,6 +44,7 @@ import { createDefaultProfile, loadProfile, saveProfile, triggerHaptic } from '.
 import { decodeProfileBackup, encodeProfileBackup, MAX_BACKUP_BYTES } from './utils/profileBackup';
 import { DeviceQaRecorder } from './utils/deviceQaRecorder';
 import { advanceTutorialProgress, type TutorialAction } from './utils/tutorial';
+import { advanceContractProgress } from './utils/contractProgress';
 import { TutorialOverlay } from './components/TutorialOverlay';
 
 const INITIAL_TELEMETRY: HudTelemetry = {
@@ -182,36 +183,20 @@ export default function App() {
         pushCallout(text, colorClass);
       },
       onContractAdvance: (type: ContractType, amount: number) => {
-        const cur = profileRef.current;
-        let completedReward = 0;
-        let updatedAny = false;
-        const nextContracts = cur.contracts.map((c) => {
-          if (c.type !== type) return c;
-          updatedAny = true;
-          const nextProg = c.progress + amount;
-          if (nextProg >= c.target) {
-            completedReward += c.reward;
-            return createContract(Math.floor(Math.random() * 10));
-          }
-          return { ...c, progress: nextProg };
-        });
-
-        if (!updatedAny) return;
-
-        const nextProfile: PlayerProfile = {
-          ...cur,
-          credits: cur.credits + completedReward,
-          contracts: nextContracts,
-        };
-        profileRef.current = nextProfile;
-        setProfile(nextProfile);
-
-        if (completedReward > 0) {
-          saveProfile(nextProfile);
+        const result = advanceContractProgress(
+          profileRef.current, type, amount,
+          () => createContract(Math.floor(Math.random() * 10)),
+        );
+        if (!result.updated) return;
+        // Persist *partial* progress too, not only completed rewards.
+        profileRef.current = result.profile;
+        saveProfile(result.profile);
+        setProfile(result.profile);
+        engineRef.current?.updateProfile(result.profile);
+        if (result.reward > 0) {
           sound.playPickup('buy');
-          pushCallout(`CONTRACT COMPLETE! +₡ ${completedReward}`, 'text-amber-300 neon-text-gold');
+          pushCallout(`CONTRACT COMPLETE! +₡ ${result.reward}`, 'text-amber-300 neon-text-gold');
         }
-        engineRef.current?.updateProfile(nextProfile);
       },
       onRunComplete: ({ score, distance, runCredits, isNewRecord }) => {
         commitProfile((prev) => ({
