@@ -1,3 +1,13 @@
+export type SoundtrackMode = 'MENU' | 'FLIGHT' | 'PAUSED' | 'GAMEOVER';
+
+/** Original synthesized music, without licensed samples or tracks. */
+const SOUNDTRACK_CHORDS = [
+  [110, 164.81, 220, 261.63],
+  [98, 146.83, 196, 246.94],
+  [87.31, 130.81, 174.61, 220],
+  [103.83, 155.56, 207.65, 261.63],
+] as const;
+
 export class CyberSoundEngine {
   private ctx: AudioContext | null = null;
   private muted = false;
@@ -5,6 +15,10 @@ export class CyberSoundEngine {
   private subOsc: OscillatorNode | null = null;
   private engineGain: GainNode | null = null;
   private subGain: GainNode | null = null;
+  private soundtrackGain: GainNode | null = null;
+  private soundtrackInterval: number | null = null;
+  private soundtrackMode: SoundtrackMode = 'MENU';
+  private soundtrackStep = 0;
 
   init(): void {
     if (this.ctx) {
@@ -47,6 +61,11 @@ export class CyberSoundEngine {
 
     this.engineOsc.start();
     this.subOsc.start();
+
+    this.soundtrackGain = this.ctx.createGain();
+    this.soundtrackGain.gain.value = this.muted ? 0 : 0.3;
+    this.soundtrackGain.connect(this.ctx.destination);
+    this.setMusicMode(this.soundtrackMode);
   }
 
   isMuted(): boolean {
@@ -59,7 +78,54 @@ export class CyberSoundEngine {
       this.engineGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05);
       this.subGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05);
     }
+    if (this.soundtrackGain && this.ctx) {
+      this.soundtrackGain.gain.setTargetAtTime(this.muted ? 0 : 0.3, this.ctx.currentTime, 0.06);
+    }
     return this.muted;
+  }
+
+  /** Start/switch only after a browser user gesture unlocks the AudioContext. */
+  setMusicMode(mode: SoundtrackMode): void {
+    if (this.soundtrackInterval !== null) {
+      window.clearInterval(this.soundtrackInterval);
+      this.soundtrackInterval = null;
+    }
+    this.soundtrackMode = mode;
+    if (!this.ctx || !this.soundtrackGain || mode === 'PAUSED' || mode === 'GAMEOVER') return;
+    const intervalMs = mode === 'FLIGHT' ? 320 : 575;
+    this.soundtrackInterval = window.setInterval(() => this.playSoundtrackNote(), intervalMs);
+    this.playSoundtrackNote();
+  }
+
+  private playSoundtrackNote(): void {
+    if (!this.ctx || !this.soundtrackGain || this.muted) return;
+    const now = this.ctx.currentTime;
+    const step = this.soundtrackStep++;
+    const chord = SOUNDTRACK_CHORDS[Math.floor(step / 8) % SOUNDTRACK_CHORDS.length];
+    const index = [0, 2, 1, 3, 2, 1, 0, 1][step % 8];
+    const frequency = chord[index];
+    const flying = this.soundtrackMode === 'FLIGHT';
+    const duration = flying ? 0.25 : 0.48;
+    const osc = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const noteGain = this.ctx.createGain();
+    osc.type = flying ? 'sawtooth' : 'triangle';
+    osc.frequency.setValueAtTime(frequency, now);
+    filter.type = 'lowpass';
+    filter.frequency.value = flying ? 900 : 650;
+    noteGain.gain.setValueAtTime(0.0001, now);
+    noteGain.gain.exponentialRampToValueAtTime(flying ? 0.085 : 0.11, now + 0.035);
+    noteGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(filter);
+    filter.connect(noteGain);
+    noteGain.connect(this.soundtrackGain);
+    osc.onended = () => {
+      osc.disconnect();
+      filter.disconnect();
+      noteGain.disconnect();
+    };
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
   }
 
   setEngineTelemetry(speedNorm: number, isBoosting: boolean, active: boolean): void {
@@ -179,6 +245,10 @@ export class CyberSoundEngine {
   }
 
   dispose(): void {
+    if (this.soundtrackInterval !== null) {
+      window.clearInterval(this.soundtrackInterval);
+      this.soundtrackInterval = null;
+    }
     try {
       this.engineOsc?.stop();
       this.subOsc?.stop();
@@ -186,6 +256,8 @@ export class CyberSoundEngine {
     } catch {
       // Ignore cleanup errors
     }
+    this.soundtrackGain?.disconnect();
+    this.soundtrackGain = null;
     this.ctx = null;
   }
 }

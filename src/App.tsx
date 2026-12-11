@@ -201,6 +201,12 @@ export default function App() {
     };
   }, [commitProfile, pushCallout]);
 
+  // Music follows active game state; browser audio is initialized only after a user gesture.
+  useEffect(() => {
+    const mode = telemetry.mode === 'PLAYING' ? 'FLIGHT' : telemetry.mode;
+    soundRef.current?.setMusicMode(mode);
+  }, [telemetry.mode]);
+
   // Keyboard Flight Controls (also works when playing on tablets / external keyboards)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
