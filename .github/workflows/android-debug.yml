@@ -1,0 +1,50 @@
+name: Build Android debug APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [development]
+    paths:
+      - capacitor.config.json
+      - .github/workflows/android-debug.yml
+
+permissions:
+  contents: read
+
+jobs:
+  android-debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+
+      - name: Install game dependencies
+        run: bun install --frozen-lockfile
+      - name: Compile browser game
+        run: bun run build
+      - name: Install Capacitor 8 Android tooling (CI-only)
+        run: bun add --dev @capacitor/core@^8 @capacitor/cli@^8 @capacitor/android@^8
+      - name: Generate Android platform and sync web assets
+        run: |
+          bunx cap add android
+          bunx cap sync android
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hyperdrive-android-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
