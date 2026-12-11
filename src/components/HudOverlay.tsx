@@ -14,6 +14,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { ABILITIES_CATALOG } from '../data/catalogs';
+import { nitroFillPercent } from '../utils/flightMath';
 import type { CalloutMessage, HudTelemetry, PlayerProfile } from '../types/game';
 
 interface HudOverlayProps {
@@ -78,7 +79,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
   const circum = 182;
   const dashOffset = circum * (1 - abilityPct);
-  const nitroPct = Math.max(0, Math.min(100, telemetry.nitro));
+  const nitroPct = nitroFillPercent(telemetry.nitro, telemetry.maxNitro);
   const comboPct = Math.max(0, Math.min(100, (telemetry.comboTimer / 4.5) * 100));
   const gyroPct = Math.max(10, Math.min(90, 50 + (telemetry.gyroAngle / 25) * 40));
 
@@ -333,7 +334,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             <div className="hud-glass px-2.5 py-1.5 rounded-xl flex-1 min-w-0">
               <div className="flex items-center justify-between text-[9px] font-orbitron mb-1">
                 <span className="font-bold text-cyan-300 flex items-center gap-1">
-                  <Flame className="w-3 h-3 text-amber-400" /> NITRO
+                  <Flame className="w-3 h-3 text-amber-400" /> NITRO {Math.floor(telemetry.nitro)}/{telemetry.maxNitro}
                 </span>
                 <span className="text-purple-300 font-bold truncate ml-2">
                   {abilitySpec.name} · {abilityStatusText}

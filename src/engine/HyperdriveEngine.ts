@@ -543,7 +543,7 @@ export class HyperdriveEngine {
         this.nitroLatched = false;
       }
     } else if (!wantsNitro) {
-      this.nitro = Math.min(100, this.nitro + stats.nitroRegenRate * dt);
+      this.nitro = Math.min(stats.maxNitro, this.nitro + stats.nitroRegenRate * dt);
     }
 
     const targetBase = Math.min(stats.maxSpeed, stats.baseSpeed + this.distance * 0.0085);
@@ -679,7 +679,7 @@ export class HyperdriveEngine {
           obs.nearMissed = true;
           this.combo = Math.min(10, this.combo + 1);
           this.comboTimer = 4.5;
-          this.nitro = Math.min(100, this.nitro + 12);
+          this.nitro = Math.min(stats.maxNitro, this.nitro + 12);
           this.score += 250 * this.combo;
           if (this.gameMode === 'TIME_ATTACK') this.timeRemaining += 2.0;
           this.sound.playNearMiss(this.combo);
@@ -718,7 +718,7 @@ export class HyperdriveEngine {
           );
           this.runCredits += creditGain;
           this.score += 300 * this.combo;
-          this.nitro = Math.min(100, this.nitro + 15);
+          this.nitro = Math.min(stats.maxNitro, this.nitro + 15);
           this.sound.playPickup('core');
           this.callbacks.onContractAdvance('cores', 1);
           this.callbacks.onCallout(`+₡ ${creditGain} ENERGY CORE`, 'text-amber-300 neon-text-gold');
@@ -728,7 +728,7 @@ export class HyperdriveEngine {
           this.callbacks.onCallout('AEGIS SHIELD RECHARGED!', 'text-emerald-300 neon-text-cyan');
         } else {
           this.portalBoostTimer = 3.2;
-          this.nitro = 100;
+          this.nitro = stats.maxNitro;
           this.sound.playPickup('portal');
           this.callbacks.onContractAdvance('portals', 1);
           this.callbacks.onCallout('HYPER-WARP PORTAL OVERDRIVE!', 'text-cyan-300 neon-text-cyan');
@@ -1022,6 +1022,7 @@ export class HyperdriveEngine {
       combo: this.combo,
       comboTimer: this.comboTimer,
       nitro: this.nitro,
+      maxNitro: getActiveShipStats(this.profile).maxNitro,
       isBoosting: this.isBoosting,
       isCloaked: this.profile.selectedAbility === 'CLOAK' && this.abilityActiveTimer > 0,
       shieldCharges: this.shieldCharges,
@@ -1129,7 +1130,7 @@ export class HyperdriveEngine {
     this.speed = stats.baseSpeed;
     this.combo = 1;
     this.comboTimer = 0;
-    this.nitro = 100;
+    this.nitro = stats.maxNitro;
     this.isBoosting = false;
     this.nitroLatched = false;
     this.keys = { left: false, right: false, nitro: false };

@@ -117,6 +117,7 @@ export interface ComputedShipStats {
   baseSpeed: number;
   maxSpeed: number;
   handling: number;
+  maxNitro: number;
   nitroBurnRate: number;
   nitroRegenRate: number;
   maxShields: number;
@@ -137,6 +138,7 @@ export interface HudTelemetry {
   combo: number;
   comboTimer: number;
   nitro: number;
+  maxNitro: number;
   isBoosting: boolean;
   isCloaked: boolean;
   shieldCharges: number;
