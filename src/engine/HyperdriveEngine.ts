@@ -27,6 +27,7 @@ import { triggerHaptic } from '../utils/storage';
 import { getObstacleSpacing, getThreatLevel, pickHazardType, type HazardType } from './difficulty';
 import { recommendInitialQuality } from './quality';
 import { selectBlockadeLanes } from './patterns';
+import { sweptZoneProximity } from './collision';
 import { getSectorMechanics } from './sectorMechanics';
 import {
   applyLiveryColors,
@@ -622,6 +623,8 @@ export class HyperdriveEngine {
     if (this.keys.right) steerInput += 1;
     steerInput = Math.max(-1.25, Math.min(1.25, steerInput));
 
+    const previousShipX = this.shipX;
+    const previousShipY = this.shipY;
     this.shipVelX = THREE.MathUtils.damp(this.shipVelX, steerInput * stats.handling * sectorMechanics.handlingMultiplier, 10, dt);
     this.shipX += this.shipVelX * dt;
     const maxBound = CONFIG.laneWidth * 0.56;
@@ -681,6 +684,7 @@ export class HyperdriveEngine {
     for (let i = this.obstacles.length - 1; i >= 0; i--) {
       const obs = this.obstacles[i];
       const previousZ = obs.group.position.z;
+      const previousObstacleX = obs.group.position.x;
       obs.group.position.z += this.speed * dt;
       if (obs.type === 'CRUSHER' || obs.type === 'DRONE') {
         const amplitude = obs.type === 'DRONE' ? 2.4 : 3.5;
@@ -688,12 +692,21 @@ export class HyperdriveEngine {
       }
       if (obs.type === 'MINE') obs.group.rotation.y += dt * 2.0;
 
-      // Sweep across the collision zone, preventing tunneling during fast or dropped frames.
-      const entersCollisionZone = previousZ <= 1.85 && obs.group.position.z >= -1.85;
-      if (entersCollisionZone && !isCloaked) {
-        const dx = Math.abs(obs.group.position.x - this.shipX);
+      // Sweep both the ship and moving hazard across the whole collision interval.
+      const proximity = sweptZoneProximity({
+        previousZ,
+        currentZ: obs.group.position.z,
+        previousObstacleX,
+        currentObstacleX: obs.group.position.x,
+        previousShipX,
+        currentShipX: this.shipX,
+        halfDepth: 1.85,
+      });
+      if (proximity && !isCloaked) {
+        const dx = proximity.minHorizontalGap;
         const hitW = obs.width * 0.5 + 0.95;
-        const clearedVertically = this.shipY - 0.55 > obs.height;
+        const shipYAtContact = THREE.MathUtils.lerp(previousShipY, this.shipY, proximity.closestTime);
+        const clearedVertically = shipYAtContact - 0.55 > obs.height;
 
         if (dx < hitW && !clearedVertically) {
           if (this.gameMode === 'ZEN' || this.invulnerableTimer > 0) {
