@@ -133,6 +133,7 @@ export class HyperdriveEngine {
   private readonly shieldItemMat = new THREE.MeshBasicMaterial({ color: 0x00ffaa, wireframe: true });
   private readonly portalItemMat = new THREE.MeshBasicMaterial({ color: 0x00f3ff });
   private readonly particleGeo = new THREE.BoxGeometry(0.24, 0.24, 0.24);
+  private readonly particleMaterials = new Map<number, THREE.MeshBasicMaterial>();
 
   // Active entity pools
   private obstacles: ObstacleEntity[] = [];
@@ -165,6 +166,8 @@ export class HyperdriveEngine {
   private abilityActiveTimer = 0;
   private shakeIntensity = 0;
   private spawnTimer = 0;
+  private pendingDistanceContract = 0;
+  private distanceContractFlushTimer = 0;
   private endReason = 'HULL INTEGRITY COMPROMISED';
   private isNewRecord = false;
 
@@ -550,7 +553,13 @@ export class HyperdriveEngine {
     const distDelta = this.speed * dt * 0.45;
     this.distance += distDelta;
     this.score += distDelta * 12 * this.combo;
-    this.callbacks.onContractAdvance('distance', distDelta);
+    // Batch distance-contract updates to avoid React state changes every render frame.
+    this.pendingDistanceContract += distDelta;
+    this.distanceContractFlushTimer += dt;
+    if (this.distanceContractFlushTimer >= 0.25) {
+      this.flushDistanceContract();
+      this.distanceContractFlushTimer = 0;
+    }
 
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;
@@ -629,12 +638,15 @@ export class HyperdriveEngine {
     const isCloaked = this.profile.selectedAbility === 'CLOAK' && this.abilityActiveTimer > 0;
     for (let i = this.obstacles.length - 1; i >= 0; i--) {
       const obs = this.obstacles[i];
+      const previousZ = obs.group.position.z;
       obs.group.position.z += this.speed * dt;
       if (obs.type === 'CRUSHER') {
         obs.group.position.x = obs.baseX + Math.sin(now * 0.003 + obs.phase) * 3.5;
       }
 
-      if (Math.abs(obs.group.position.z) < 1.85 && !isCloaked) {
+      // Sweep across the collision zone, preventing tunneling during fast or dropped frames.
+      const entersCollisionZone = previousZ <= 1.85 && obs.group.position.z >= -1.85;
+      if (entersCollisionZone && !isCloaked) {
         const dx = Math.abs(obs.group.position.x - this.shipX);
         const hitW = obs.width * 0.5 + 0.95;
         const clearedVertically = this.shipY - 0.55 > obs.height;
@@ -909,7 +921,11 @@ export class HyperdriveEngine {
   }
 
   private spawnExplosion(pos: THREE.Vector3, colorHex = 0x00f3ff, count = 24): void {
-    const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+    let mat = this.particleMaterials.get(colorHex);
+    if (!mat) {
+      mat = new THREE.MeshBasicMaterial({ color: colorHex });
+      this.particleMaterials.set(colorHex, mat);
+    }
     for (let i = 0; i < count; i++) {
       const mesh = new THREE.Mesh(this.particleGeo, mat);
       mesh.position.copy(pos);
@@ -962,7 +978,15 @@ export class HyperdriveEngine {
     this.particles = [];
   }
 
+  private flushDistanceContract(): void {
+    if (this.pendingDistanceContract <= 0) return;
+    const distance = this.pendingDistanceContract;
+    this.pendingDistanceContract = 0;
+    this.callbacks.onContractAdvance('distance', distance);
+  }
+
   private endGame(reasonText: string): void {
+    this.flushDistanceContract();
     this.mode = 'GAMEOVER';
     this.endReason = reasonText;
     this.nitroLatched = false;
@@ -1100,6 +1124,8 @@ export class HyperdriveEngine {
     this.score = 0;
     this.distance = 0;
     this.runCredits = 0;
+    this.pendingDistanceContract = 0;
+    this.distanceContractFlushTimer = 0;
     this.speed = stats.baseSpeed;
     this.combo = 1;
     this.comboTimer = 0;
@@ -1151,6 +1177,7 @@ export class HyperdriveEngine {
   }
 
   returnToMenu(view: MenuView = 'MAIN'): void {
+    this.flushDistanceContract();
     this.mode = 'MENU';
     this.menuView = view;
     this.nitroLatched = false;
@@ -1274,6 +1301,8 @@ export class HyperdriveEngine {
     this.shieldItemMat.dispose();
     this.portalItemMat.dispose();
     this.particleGeo.dispose();
+    for (const mat of this.particleMaterials.values()) mat.dispose();
+    this.particleMaterials.clear();
     this.starGeo.dispose();
 
     this.envRenderTarget?.dispose();
