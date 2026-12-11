@@ -28,6 +28,7 @@ import { getObstacleSpacing, getThreatLevel, pickHazardType, type HazardType } f
 import { recommendInitialQuality } from './quality';
 import { selectBlockadeLanes } from './patterns';
 import { sweptZoneProximity } from './collision';
+import { acceptsFlightInput, clampAnalogSteer } from './inputGuard';
 import { getSectorMechanics } from './sectorMechanics';
 import {
   applyLiveryColors,
@@ -1415,24 +1416,30 @@ export class HyperdriveEngine {
   }
 
   setKey(key: 'left' | 'right' | 'nitro', active: boolean): void {
+    // A late keyboard event while paused must not arm controls for the next resume.
+    if (!acceptsFlightInput(this.mode)) return;
     this.keys[key] = active;
   }
 
   toggleNitroLatch(): void {
+    if (!acceptsFlightInput(this.mode)) return;
     this.nitroLatched = !this.nitroLatched;
     this.emitTelemetry(true);
   }
 
   setNitroLatched(latched: boolean): void {
+    if (latched && !acceptsFlightInput(this.mode)) return;
     this.nitroLatched = latched;
     this.emitTelemetry(true);
   }
 
   setAnalogSteer(value: number): void {
-    this.analogSteer = value;
+    if (!acceptsFlightInput(this.mode)) return;
+    this.analogSteer = clampAnalogSteer(value);
   }
 
   setGyroInput(rawAngle: number): void {
+    if (!acceptsFlightInput(this.mode) || !Number.isFinite(rawAngle)) return;
     if (this.gyroBaselineGamma === null) this.gyroBaselineGamma = rawAngle;
     const delta = rawAngle - this.gyroBaselineGamma;
     this.gyroCurrentAngle = delta;
