@@ -23,3 +23,22 @@ export function pickHazardType(distance: number, roll: number): HazardType {
   const available = level >= 4 ? LATE_HAZARDS : level >= 2 ? MID_HAZARDS : EARLY_HAZARDS;
   return available[Math.floor(roll * available.length)];
 }
+
+// Continuous forward speed increases with ship upgrades and nitro.
+// Preserve a modest human reaction window between rows at high world speed.
+// Each double formation is followed by a single recovery row.
+export const MIN_OBSTACLE_REACTION_SECONDS = 0.5;
+
+export function getSpeedAdjustedObstacleSpacing(
+  distance: number,
+  worldSpeed: number,
+  biomeSpacingMultiplier = 1,
+): number {
+  if (!Number.isFinite(worldSpeed) || worldSpeed <= 0 ||
+      !Number.isFinite(biomeSpacingMultiplier) ||
+      biomeSpacingMultiplier <= 0 || biomeSpacingMultiplier > 2) {
+    throw new RangeError('World speed and biome spacing multiplier must be valid positives.');
+  }
+  const base = getObstacleSpacing(distance) * biomeSpacingMultiplier;
+  return Math.max(base, worldSpeed * MIN_OBSTACLE_REACTION_SECONDS);
+}

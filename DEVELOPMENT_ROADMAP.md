@@ -8,6 +8,7 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 
 - **Economy:** One-time ₡2,500 starter grant with saved claim state; daily grant idempotency; mystery pods with disclosed 100% combined odds and non-guaranteed payout.
 - **Game engine:** Batched mission-distance updates, reduced obstacle tunneling risk, reused particle materials, per-ship nitro capacity with correct HUD scaling.
+- **Difficulty pacing:** Speed-adjusted obstacle spacing preserves a minimum 0.5-second gap at fast/nitro velocities, while still using biome multipliers and recovery rows. Needs device playtests for actual readability.
 - **Gameplay:** Eight progressive difficulty tiers, mine and drone hazards, threat-level telemetry and HUD. Planned corridor-safe single/twin/mixed obstacle formations with a recovery row after double blockades; moving crushers constrained to preserve the advertised clear lane.
 - **Sector mechanics (first pass):** Foundry changes hazard density; Glacier changes handling/nitro recovery; Corona modifies speed and nitro heat; Void increases speed/density. Dynamic Warp inherits the resolved active biome. Requires device balancing.
 - **Environment (first art pass):** Distinct 3D scenery for cyber, foundry, glacier, corona, and void zones, with disposal on sector changes. Still procedural geometry rather than professional assets.

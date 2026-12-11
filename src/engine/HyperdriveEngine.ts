@@ -25,7 +25,7 @@ import type {
   ShipId,
 } from '../types/game';
 import { triggerHaptic } from '../utils/storage';
-import { getObstacleSpacing, getThreatLevel, pickHazardType, type HazardType } from './difficulty';
+import { getSpeedAdjustedObstacleSpacing, getThreatLevel, pickHazardType, type HazardType } from './difficulty';
 import { AdaptiveQualityGuard, environmentPropBudget, recommendInitialQuality, starVertexBudget } from './quality';
 import { chooseHazardFormation } from './patterns';
 import { sweptZoneProximity } from './collision';
@@ -706,7 +706,11 @@ export class HyperdriveEngine {
     this.scrollEnvironment(this.speed, dt);
 
     this.spawnTimer += dt * this.speed;
-    const spawnSpacing = getObstacleSpacing(this.distance) * sectorMechanics.obstacleSpacingMultiplier;
+    const spawnSpacing = getSpeedAdjustedObstacleSpacing(
+      this.distance,
+      this.speed,
+      sectorMechanics.obstacleSpacingMultiplier,
+    );
     if (this.spawnTimer > spawnSpacing) {
       this.spawnTimer -= spawnSpacing;
       const formation = chooseHazardFormation(
