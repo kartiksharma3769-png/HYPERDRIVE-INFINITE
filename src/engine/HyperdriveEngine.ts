@@ -29,6 +29,7 @@ import { getObstacleSpacing, getThreatLevel, pickHazardType, type HazardType } f
 import { recommendInitialQuality } from './quality';
 import { selectBlockadeLanes } from './patterns';
 import { sweptZoneProximity } from './collision';
+import { FrameTimeWindow } from './frameMetrics';
 import { acceptsFlightInput, clampAnalogSteer } from './inputGuard';
 import { getSectorMechanics } from './sectorMechanics';
 import {
@@ -204,6 +205,7 @@ export class HyperdriveEngine {
   private frameId = 0;
   private lastTime = performance.now();
   private sampledFps = 0;
+  private readonly frameTimes = new FrameTimeWindow();
   private fpsFrames = 0;
   private fpsElapsed = 0;
   private lastTelemetryEmit = 0;
@@ -527,6 +529,7 @@ export class HyperdriveEngine {
     const realDt = Math.max(0.001, (now - this.lastTime) / 1000);
     const dt = Math.min(0.05, realDt);
     this.lastTime = now;
+    if (this.mode === 'PLAYING') this.frameTimes.record(realDt * 1000);
     this.fpsElapsed += realDt;
     this.fpsFrames += 1;
     if (this.fpsElapsed >= 0.5) {
@@ -1229,6 +1232,12 @@ export class HyperdriveEngine {
     distance: number;
     fps: number;
     quality: QualityPreset;
+    frameTimeMedianMs: number;
+    frameTimeP95Ms: number;
+    frameTimeP99Ms: number;
+    frameTimeMaxMs: number;
+    frameOver50MsPercent: number;
+    frameSampleCount: number;
     selectedMap: MapId;
     activeSector: MapId;
     sectorIndex: number;
@@ -1245,12 +1254,19 @@ export class HyperdriveEngine {
     contextLost: boolean;
   } {
     const { map, sectorIndex } = resolveActiveSector(this.profile.selectedMap, this.distance);
+    const frameTiming = this.frameTimes.snapshot();
     return {
       mode: this.mode,
       gameMode: this.gameMode,
       distance: Math.floor(this.distance),
       fps: this.sampledFps,
       quality: this.quality,
+      frameTimeMedianMs: frameTiming.medianMs,
+      frameTimeP95Ms: frameTiming.p95Ms,
+      frameTimeP99Ms: frameTiming.p99Ms,
+      frameTimeMaxMs: frameTiming.maxMs,
+      frameOver50MsPercent: frameTiming.over50MsPercent,
+      frameSampleCount: frameTiming.samples,
       selectedMap: this.profile.selectedMap,
       activeSector: map.id,
       sectorIndex,
@@ -1367,6 +1383,7 @@ export class HyperdriveEngine {
     this.hangarPlatformGroup.visible = false;
 
     this.mode = 'PLAYING';
+    this.frameTimes.reset();
     this.score = 0;
     this.distance = 0;
     this.threatLevel = 1;

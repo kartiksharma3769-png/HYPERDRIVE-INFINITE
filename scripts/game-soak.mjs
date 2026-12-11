@@ -50,7 +50,9 @@ function validateCounters(entry) {
     throw new Error('Flight stopped or WebGL context was lost: ' + JSON.stringify(entry));
   }
   for (const key of ['distance', 'fps', 'gpuGeometries', 'gpuTextures',
-    'drawCalls', 'obstacles', 'collectibles', 'particles', 'biomeProps']) {
+    'drawCalls', 'obstacles', 'collectibles', 'particles', 'biomeProps',
+    'frameTimeMedianMs', 'frameTimeP95Ms', 'frameTimeP99Ms',
+    'frameTimeMaxMs', 'frameOver50MsPercent', 'frameSampleCount']) {
     if (!Number.isFinite(entry[key]) || entry[key] < 0) {
       throw new Error('Invalid game or rendering counter ' + key + ': ' + JSON.stringify(entry));
     }
@@ -103,6 +105,14 @@ try {
     fpsRange: [
       Math.min(...steady.map((s) => s.fps)),
       Math.max(...steady.map((s) => s.fps)),
+    ],
+    frameP95MsRange: [
+      Math.min(...steady.map((s) => s.frameTimeP95Ms)),
+      Math.max(...steady.map((s) => s.frameTimeP95Ms)),
+    ],
+    frameP99MsRange: [
+      Math.min(...steady.map((s) => s.frameTimeP99Ms)),
+      Math.max(...steady.map((s) => s.frameTimeP99Ms)),
     ],
   };
   if (maximumGeometries - baselineGeometries > maxGpuGeometryGrowth ||
