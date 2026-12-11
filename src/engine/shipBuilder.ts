@@ -201,6 +201,96 @@ function addHullDetail(root: THREE.Group, materials: ShipMaterialSet, shipId: Sh
   }
 }
 
+
+/** Low-polygon silhouette pass: ship-specific beveled armor vanes and nav strips.
+ * Shared livery materials, no new textures, no additional draw loops per frame.
+ */
+function addSignaturePanels(
+  root: THREE.Group,
+  materials: ShipMaterialSet,
+  shipId: ShipId,
+): void {
+  const panelSets: Record<ShipId, {
+    points: [number, number][];
+    placementZ: number;
+    height: number;
+    stripZ: number;
+  }> = {
+    VALKYRIE: {
+      points: [[0, -0.75], [0.55, -1.45], [1.35, -1.65], [1.78, -0.2], [0.15, 0.58]],
+      placementZ: -0.05, height: 0.18, stripZ: -0.3,
+    },
+    PHANTOM: {
+      points: [[0, -1.35], [0.6, -1.75], [1.75, -0.65], [1.92, 0.22], [0.15, 0.72]],
+      placementZ: -0.4, height: 0.2, stripZ: -0.8,
+    },
+    TITAN: {
+      points: [[0, -1.3], [1.25, -1.3], [1.48, -0.85], [1.48, 1.1], [0.1, 1.1]],
+      placementZ: 0.42, height: 0.21, stripZ: -0.75,
+    },
+    SERAPHIM: {
+      points: [[0, -1.4], [0.35, -1.68], [1.45, -0.15], [1.3, 0.8], [0.25, 0.6]],
+      placementZ: -0.15, height: 0.22, stripZ: -0.38,
+    },
+    OMEGA: {
+      points: [[0, -1.8], [0.45, -1.62], [1.75, -0.2], [1.65, 0.52], [0.18, 0.72]],
+      placementZ: -0.22, height: 0.24, stripZ: -0.6,
+    },
+  };
+  const spec = panelSets[shipId];
+  const accentOffset = shipId === 'TITAN' ? 1.0 : 0.92;
+
+  for (const side of [-1, 1]) {
+    const shape = new THREE.Shape();
+    spec.points.forEach(([x, y], index) => {
+      if (index === 0) shape.moveTo(x, y);
+      else shape.lineTo(x, y);
+    });
+    shape.closePath();
+    const geometry = new THREE.ExtrudeGeometry(shape, {
+      depth: shipId === 'TITAN' ? 0.2 : 0.095,
+      bevelEnabled: false, curveSegments: 1, steps: 1,
+    });
+    const vane = new THREE.Mesh(geometry, materials.hullSecondaryMat);
+    vane.rotation.x = -Math.PI / 2;
+    vane.position.set(side * accentOffset, spec.height, spec.placementZ);
+    vane.scale.x = side;
+    vane.userData.signature = shipId;
+    vane.userData.detail = 'aero-vane';
+    root.add(vane);
+
+    const strip = new THREE.Mesh(
+      new THREE.BoxGeometry(shipId === 'TITAN' ? 1.2 : 1.0, 0.045, 0.08),
+      materials.hullTrimMat,
+    );
+    strip.position.set(side * (accentOffset + 0.75), spec.height + 0.12, spec.stripZ);
+    strip.rotation.y = side * (shipId === 'PHANTOM' ? 0.42 : 0.25);
+    strip.userData.signature = shipId;
+    strip.userData.detail = 'wing-navline';
+    root.add(strip);
+
+    if (shipId === 'TITAN' || shipId === 'OMEGA') {
+      const vent = new THREE.Mesh(
+        new THREE.BoxGeometry(0.3, 0.17, 0.58),
+        materials.hullTrimMat,
+      );
+      vent.position.set(side * 1.06, 0.43, 1.1);
+      vent.userData.signature = shipId;
+      vent.userData.detail = 'power-vent';
+      root.add(vent);
+    }
+  }
+  const dorsal = new THREE.Mesh(
+    new THREE.OctahedronGeometry(shipId === 'OMEGA' ? 0.28 : 0.17, 0),
+    materials.hullTrimMat,
+  );
+  dorsal.position.set(0, 0.68, shipId === 'PHANTOM' ? -1.25 : -0.86);
+  dorsal.rotation.y = Math.PI / 4;
+  dorsal.userData.signature = shipId;
+  dorsal.userData.detail = 'dorsal-marker';
+  root.add(dorsal);
+}
+
 export function buildPlayerHoverJet(
   shipMeshGroup: THREE.Group,
   materials: ShipMaterialSet,
@@ -353,5 +443,6 @@ export function buildPlayerHoverJet(
   }
 
   addHullDetail(shipMeshGroup, materials, shipId);
+  addSignaturePanels(shipMeshGroup, materials, shipId);
   return parts;
 }
