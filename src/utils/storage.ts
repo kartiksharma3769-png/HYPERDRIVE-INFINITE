@@ -1,4 +1,5 @@
 import { createContract } from '../data/catalogs';
+import { normalizeProfileObject } from './profileBackup';
 import type { PlayerProfile } from '../types/game';
 
 export const SAVE_KEY = 'hyperdrive_infinite_profile_v2';
@@ -27,11 +28,15 @@ export function createDefaultProfile(): PlayerProfile {
     contracts: [createContract(0), createContract(1), createContract(2)],
     controlScheme: 'JOYSTICK',
     sensitivity: 1.0,
+    musicVolume: 0.8,
+    sfxVolume: 0.85,
     haptics: true,
     nitroToggleMode: false,
     showTouchHud: true,
     claimedAchievements: [],
     lastDailyClaim: 0,
+    starterGrantClaimed: false,
+    tutorialCompleted: false,
   };
 }
 
@@ -40,22 +45,7 @@ export function loadProfile(): PlayerProfile {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return base;
-    const parsed = JSON.parse(raw) as Partial<PlayerProfile>;
-    const merged: PlayerProfile = {
-      ...base,
-      ...parsed,
-      upgrades: { ...base.upgrades, ...(parsed.upgrades || {}) },
-    };
-    if (!Array.isArray(merged.contracts) || merged.contracts.length < 3) {
-      merged.contracts = [createContract(0), createContract(1), createContract(2)];
-    }
-    if (!Array.isArray(merged.claimedAchievements)) {
-      merged.claimedAchievements = [];
-    }
-    if (typeof merged.sensitivity !== 'number' || Number.isNaN(merged.sensitivity)) {
-      merged.sensitivity = 1.0;
-    }
-    return merged;
+    return normalizeProfileObject(JSON.parse(raw) as unknown, base);
   } catch {
     return base;
   }

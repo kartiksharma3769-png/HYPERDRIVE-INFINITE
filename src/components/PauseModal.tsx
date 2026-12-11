@@ -45,14 +45,14 @@ export const PauseModal: React.FC<PauseModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center sm:p-4 modal-backdrop">
-      <div className="hud-glass w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 pb-safe border-t sm:border border-cyan-400/50 space-y-4 max-h-[88vh] overflow-y-auto custom-scroll sheet-enter">
+      <div role="dialog" aria-modal="true" aria-labelledby="hyperdrive-pause-title" className="hud-glass w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 pb-safe border-t sm:border border-cyan-400/50 space-y-4 max-h-[88vh] overflow-y-auto custom-scroll sheet-enter">
         <div className="w-10 h-1 bg-slate-600/80 rounded-full mx-auto sm:hidden" />
 
         <div className="text-center">
           <div className="text-[10px] tracking-[0.26em] text-cyan-400 uppercase font-bold">
             Flight Paused
           </div>
-          <h2 className="font-orbitron text-xl font-black text-white neon-text-cyan">
+          <h2 id="hyperdrive-pause-title" className="font-orbitron text-xl font-black text-white neon-text-cyan">
             INTERCEPTOR ON HOLD
           </h2>
         </div>
@@ -70,6 +70,7 @@ export const PauseModal: React.FC<PauseModalProps> = ({
             <button
               type="button"
               onClick={() => onSelectControlScheme('JOYSTICK')}
+              aria-pressed={profile.controlScheme === 'JOYSTICK'}
               className={`min-h-[48px] px-1 rounded-xl font-orbitron text-[10px] font-bold border transition flex flex-col items-center justify-center cursor-pointer ${
                 profile.controlScheme === 'JOYSTICK'
                   ? 'border-cyan-400 bg-cyan-500/20 text-white'
@@ -83,6 +84,7 @@ export const PauseModal: React.FC<PauseModalProps> = ({
             <button
               type="button"
               onClick={() => onSelectControlScheme('SLIDE')}
+              aria-pressed={profile.controlScheme === 'SLIDE'}
               className={`min-h-[48px] px-1 rounded-xl font-orbitron text-[10px] font-bold border transition flex flex-col items-center justify-center cursor-pointer ${
                 profile.controlScheme === 'SLIDE'
                   ? 'border-cyan-400 bg-cyan-500/20 text-white'
@@ -96,6 +98,7 @@ export const PauseModal: React.FC<PauseModalProps> = ({
             <button
               type="button"
               onClick={() => onSelectControlScheme('GYRO')}
+              aria-pressed={profile.controlScheme === 'GYRO'}
               className={`min-h-[48px] px-1 rounded-xl font-orbitron text-[10px] font-bold border transition flex flex-col items-center justify-center cursor-pointer ${
                 profile.controlScheme === 'GYRO'
                   ? 'border-cyan-400 bg-cyan-500/20 text-white'
@@ -153,6 +156,7 @@ export const PauseModal: React.FC<PauseModalProps> = ({
           <button
             type="button"
             onClick={onResume}
+            autoFocus
             className="cyber-btn w-full min-h-[50px] bg-cyan-400 text-slate-950 font-orbitron font-black text-sm tracking-widest uppercase flex items-center justify-center gap-2 cursor-pointer"
           >
             <Play className="w-4 h-4" /> RESUME FLIGHT

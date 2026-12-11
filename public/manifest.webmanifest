@@ -1,0 +1,24 @@
+{
+  "id": "/",
+  "name": "Hyperdrive Infinite",
+  "short_name": "Hyperdrive",
+  "description": "3D sci-fi interceptor racing with responsive mobile flight controls.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#030409",
+  "theme_color": "#030409",
+  "icons": [
+    {
+      "src": "/hyperdrive-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": [
+    "games",
+    "entertainment"
+  ]
+}

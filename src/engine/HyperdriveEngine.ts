@@ -16,6 +16,8 @@ import type {
   GameMode,
   HudTelemetry,
   LiveryId,
+  MapId,
+  MapSpec,
   MenuView,
   PlayerProfile,
   PlayMode,
@@ -23,6 +25,19 @@ import type {
   ShipId,
 } from '../types/game';
 import { triggerHaptic } from '../utils/storage';
+import { getSpeedAdjustedObstacleSpacing, getThreatLevel, pickHazardType, type HazardType } from './difficulty';
+import { AdaptiveQualityGuard, environmentPropBudget, recommendInitialQuality, starVertexBudget } from './quality';
+import { chooseHazardFormation, describeClearLane } from './patterns';
+import { sweptHazardContact } from './collision';
+import { FrameTimeWindow } from './frameMetrics';
+import { getTiltSteering } from './gyroMath';
+import { acceptsFlightInput, clampAnalogSteer } from './inputGuard';
+import { getSectorMechanics } from './sectorMechanics';
+import { getSectorPropPose } from './sectorVisuals';
+import { consumeFlightCredits } from './runSettlement';
+import { applyAtmosphereQuality, buildSectorAtmosphere } from './sectorAtmosphere';
+import { createSeededRandom, generateLocalRunSeed, getDevRunSeed } from './seededRandom';
+import { disposeSceneResources } from './sceneDisposal';
 import {
   applyLiveryColors,
   buildPlayerHoverJet,
@@ -34,7 +49,7 @@ import {
 
 interface ObstacleEntity {
   group: THREE.Group;
-  type: 'HURDLE' | 'PILLAR' | 'CRUSHER' | 'GATE';
+  type: HazardType;
   baseX: number;
   width: number;
   height: number;
@@ -107,6 +122,10 @@ export class HyperdriveEngine {
   private railMat: THREE.MeshBasicMaterial;
   private archMat: THREE.MeshBasicMaterial;
   private envArches: THREE.Mesh[] = [];
+  private biomeProps = new THREE.Group();
+  private atmosphere = new THREE.Group();
+  private activePropSector: string | null = null;
+  private lastGameplaySector: MapId | null = null;
   private dysonCore: THREE.Mesh;
   private dysonRing: THREE.Mesh;
   private starGeo: THREE.BufferGeometry;
@@ -133,6 +152,7 @@ export class HyperdriveEngine {
   private readonly shieldItemMat = new THREE.MeshBasicMaterial({ color: 0x00ffaa, wireframe: true });
   private readonly portalItemMat = new THREE.MeshBasicMaterial({ color: 0x00f3ff });
   private readonly particleGeo = new THREE.BoxGeometry(0.24, 0.24, 0.24);
+  private readonly particleMaterials = new Map<number, THREE.MeshBasicMaterial>();
 
   // Active entity pools
   private obstacles: ObstacleEntity[] = [];
@@ -165,6 +185,13 @@ export class HyperdriveEngine {
   private abilityActiveTimer = 0;
   private shakeIntensity = 0;
   private spawnTimer = 0;
+  private runSeed = 0;
+  private spawnRandom: () => number = Math.random;
+  private lastSafeLaneIndex = 1;
+  private previousFormationWasDouble = false;
+  private threatLevel = 1;
+  private pendingDistanceContract = 0;
+  private distanceContractFlushTimer = 0;
   private endReason = 'HULL INTEGRITY COMPROMISED';
   private isNewRecord = false;
 
@@ -189,6 +216,15 @@ export class HyperdriveEngine {
   // Loop & context handling
   private frameId = 0;
   private lastTime = performance.now();
+  private sampledFps = 0;
+  private readonly adaptiveQuality = new AdaptiveQualityGuard();
+  private manualQualityOverride = false;
+  private readonly frameTimes = new FrameTimeWindow();
+  private frameHudSnapshot = this.frameTimes.snapshot();
+  private lastHudFrameTimeRefresh = 0;
+  private readonly debugFrameHud = new URLSearchParams(window.location.search).get('debugFps') === '1';
+  private fpsFrames = 0;
+  private fpsElapsed = 0;
   private lastTelemetryEmit = 0;
   private disposed = false;
   private contextLost = false;
@@ -324,6 +360,9 @@ export class HyperdriveEngine {
     this.dysonRing.rotation.x = Math.PI / 3;
     dysonGroup.add(this.dysonCore, this.dysonRing);
     this.scene.add(dysonGroup);
+    // Unique, recycled sector-specific structures are added on first render.
+    this.scene.add(this.biomeProps);
+    this.scene.add(this.atmosphere);
 
     const starCount = 700;
     const starPositions = new Float32Array(starCount * 3);
@@ -392,9 +431,19 @@ export class HyperdriveEngine {
       this.renderer.compile(this.scene, this.camera);
     }
 
-    this.applyQuality('ULTRA');
+    const memoryGb = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+    this.applyQuality(recommendInitialQuality({
+      softwareRenderer: this.isSoftwareGl,
+      viewportWidth: width,
+      viewportHeight: height,
+      devicePixelRatio: window.devicePixelRatio || 1,
+      deviceMemoryGb: memoryGb,
+      hardwareConcurrency: navigator.hardwareConcurrency,
+    }));
 
     window.addEventListener('resize', this.handleResize);
+    window.addEventListener('blur', this.handleWindowBlur);
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
     this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost);
     this.renderer.domElement.addEventListener('webglcontextrestored', this.handleContextRestored);
 
@@ -420,8 +469,24 @@ export class HyperdriveEngine {
     }
   };
 
+  private handleWindowBlur = (): void => {
+    if (this.mode === 'PLAYING') this.pauseGame();
+  };
+
+  private handleVisibilityChange = (): void => {
+    if (document.hidden) this.handleWindowBlur();
+  };
+
+  private clearHeldInputs(): void {
+    this.keys = { left: false, right: false, nitro: false };
+    this.analogSteer = 0;
+    this.nitroLatched = false;
+    this.isBoosting = false;
+  }
+
   private handleContextLost = (e: Event): void => {
     e.preventDefault();
+    if (this.mode === 'PLAYING') this.pauseGame();
     this.contextLost = true;
     this.callbacks.onContextLostChange?.(true);
   };
@@ -479,8 +544,26 @@ export class HyperdriveEngine {
 
   private tick = (now: number): void => {
     if (this.disposed) return;
-    const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
+    const realDt = Math.max(0.001, (now - this.lastTime) / 1000);
+    const dt = Math.min(0.05, realDt);
     this.lastTime = now;
+    if (this.mode === 'PLAYING') this.frameTimes.record(realDt * 1000);
+    this.fpsElapsed += realDt;
+    this.fpsFrames += 1;
+    if (this.fpsElapsed >= 0.5) {
+      this.sampledFps = Math.round(this.fpsFrames / this.fpsElapsed);
+      const suggestedQuality = this.adaptiveQuality.observe(
+        this.quality, this.sampledFps, this.fpsElapsed,
+        this.mode === 'PLAYING' && !this.isSoftwareGl && !this.manualQualityOverride &&
+          !this.contextLost,
+      );
+      if (suggestedQuality) {
+        this.applyQuality(suggestedQuality);
+        this.callbacks.onCallout('GRAPHICS AUTO-ADJUSTED FOR SMOOTHER FLIGHT', 'text-cyan-300');
+      }
+      this.fpsElapsed = 0;
+      this.fpsFrames = 0;
+    }
 
     this.updateBiomeColors(dt);
 
@@ -529,28 +612,53 @@ export class HyperdriveEngine {
     // Active Flight Gameplay
     const stats = getActiveShipStats(this.profile, this.profile.selectedShip);
     const sector = resolveActiveSector(this.profile.selectedMap, this.distance);
+    if (this.lastGameplaySector !== sector.map.id) {
+      this.sound.setSectorTheme(sector.map.id);
+      if (this.lastGameplaySector !== null) {
+        this.sound.playSectorShift();
+        this.shakeIntensity = Math.max(this.shakeIntensity, 0.12);
+        this.callbacks.onCallout(
+          `WARP ARRIVAL — ${sector.map.name.toUpperCase()}`,
+          'text-cyan-300 neon-text-cyan',
+        );
+      }
+      this.lastGameplaySector = sector.map.id;
+    }
+    const sectorMechanics = getSectorMechanics(sector.map.id);
 
     const wantsNitro = (this.keys.nitro || this.nitroLatched) && this.nitro > 1;
     this.isBoosting = wantsNitro || this.portalBoostTimer > 0;
     if (this.portalBoostTimer > 0) this.portalBoostTimer -= dt;
 
     if (wantsNitro && this.portalBoostTimer <= 0) {
-      this.nitro = Math.max(0, this.nitro - stats.nitroBurnRate * dt);
+      this.nitro = Math.max(0, this.nitro - stats.nitroBurnRate * sectorMechanics.nitroBurnMultiplier * dt);
       if (this.nitro <= 1 && this.nitroLatched) {
         this.nitroLatched = false;
       }
     } else if (!wantsNitro) {
-      this.nitro = Math.min(100, this.nitro + stats.nitroRegenRate * dt);
+      this.nitro = Math.min(stats.maxNitro, this.nitro + stats.nitroRegenRate * sectorMechanics.nitroRegenMultiplier * dt);
     }
 
     const targetBase = Math.min(stats.maxSpeed, stats.baseSpeed + this.distance * 0.0085);
-    const targetSpeed = this.isBoosting ? targetBase * CONFIG.nitroMultiplier : targetBase;
+    const sectorCruiseSpeed = targetBase * sectorMechanics.speedMultiplier;
+    const targetSpeed = this.isBoosting ? sectorCruiseSpeed * CONFIG.nitroMultiplier : sectorCruiseSpeed;
     this.speed = THREE.MathUtils.damp(this.speed, targetSpeed, 4.5, dt);
 
     const distDelta = this.speed * dt * 0.45;
     this.distance += distDelta;
     this.score += distDelta * 12 * this.combo;
-    this.callbacks.onContractAdvance('distance', distDelta);
+    const currentThreatLevel = getThreatLevel(this.distance);
+    if (currentThreatLevel > this.threatLevel) {
+      this.threatLevel = currentThreatLevel;
+      this.callbacks.onCallout(`THREAT LEVEL ${currentThreatLevel} — NEW HAZARDS ONLINE`, 'text-amber-300 neon-text-gold');
+    }
+    // Batch distance-contract updates to avoid React state changes every render frame.
+    this.pendingDistanceContract += distDelta;
+    this.distanceContractFlushTimer += dt;
+    if (this.distanceContractFlushTimer >= 0.25) {
+      this.flushDistanceContract();
+      this.distanceContractFlushTimer = 0;
+    }
 
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;
@@ -577,7 +685,9 @@ export class HyperdriveEngine {
     if (this.keys.right) steerInput += 1;
     steerInput = Math.max(-1.25, Math.min(1.25, steerInput));
 
-    this.shipVelX = THREE.MathUtils.damp(this.shipVelX, steerInput * stats.handling, 10, dt);
+    const previousShipX = this.shipX;
+    const previousShipY = this.shipY;
+    this.shipVelX = THREE.MathUtils.damp(this.shipVelX, steerInput * stats.handling * sectorMechanics.handlingMultiplier, 10, dt);
     this.shipX += this.shipVelX * dt;
     const maxBound = CONFIG.laneWidth * 0.56;
     this.shipX = Math.max(-maxBound, Math.min(maxBound, this.shipX));
@@ -619,27 +729,71 @@ export class HyperdriveEngine {
     this.scrollEnvironment(this.speed, dt);
 
     this.spawnTimer += dt * this.speed;
-    if (this.spawnTimer > 38) {
-      this.spawnTimer = 0;
-      this.spawnObstacle(-380);
-      if (Math.random() < 0.68) this.spawnCollectible(-400);
+    const spawnSpacing = getSpeedAdjustedObstacleSpacing(
+      this.distance,
+      this.speed,
+      sectorMechanics.obstacleSpacingMultiplier,
+    );
+    if (this.spawnTimer > spawnSpacing) {
+      this.spawnTimer -= spawnSpacing;
+      const formation = chooseHazardFormation(
+        this.distance,
+        this.lastSafeLaneIndex,
+        this.previousFormationWasDouble,
+        this.spawnRandom(),
+        this.spawnRandom(),
+        this.spawnRandom(),
+        this.spawnRandom(),
+      );
+      for (const hazard of formation.hazards) {
+        this.spawnObstacle(-380, hazard.x, hazard.type);
+      }
+      if (formation.hazards.length > 1) {
+        this.callbacks.onCallout(
+          `BLOCKADE AHEAD — ${describeClearLane(formation.safeLaneIndex)} LANE CLEAR`,
+          'text-amber-300',
+        );
+        this.sound.playWarning();
+      }
+      this.lastSafeLaneIndex = formation.safeLaneIndex;
+      this.previousFormationWasDouble = formation.hazards.length > 1;
+      if (this.spawnRandom() < 0.68) this.spawnCollectible(-400);
     }
 
     // Obstacles & Collisions
     const isCloaked = this.profile.selectedAbility === 'CLOAK' && this.abilityActiveTimer > 0;
     for (let i = this.obstacles.length - 1; i >= 0; i--) {
       const obs = this.obstacles[i];
+      const previousZ = obs.group.position.z;
+      const previousObstacleX = obs.group.position.x;
       obs.group.position.z += this.speed * dt;
-      if (obs.type === 'CRUSHER') {
-        obs.group.position.x = obs.baseX + Math.sin(now * 0.003 + obs.phase) * 3.5;
+      if (obs.type === 'CRUSHER' || obs.type === 'DRONE') {
+        const amplitude = obs.type === 'DRONE' ? 2.4 : 2.5;
+        obs.group.position.x = obs.baseX + Math.sin(now * 0.003 + obs.phase) * amplitude;
       }
+      if (obs.type === 'MINE') obs.group.rotation.y += dt * 2.0;
 
-      if (Math.abs(obs.group.position.z) < 1.85 && !isCloaked) {
-        const dx = Math.abs(obs.group.position.x - this.shipX);
+      // Sweep x/z and jump height together; don't sample Y only at
+      // horizontal closest approach (it can miss a descending collision).
+      const contact = sweptHazardContact({
+        previousZ,
+        currentZ: obs.group.position.z,
+        previousObstacleX,
+        currentObstacleX: obs.group.position.x,
+        previousShipX,
+        currentShipX: this.shipX,
+        previousShipY,
+        currentShipY: this.shipY,
+        halfDepth: 1.85,
+        obstacleHeight: obs.height,
+        hitHalfWidth: obs.width * 0.5 + 0.95,
+        shipBottomOffset: 0.55,
+      });
+      if (contact && !isCloaked) {
+        const dx = contact.minHorizontalGap;
         const hitW = obs.width * 0.5 + 0.95;
-        const clearedVertically = this.shipY - 0.55 > obs.height;
 
-        if (dx < hitW && !clearedVertically) {
+        if (contact.hit) {
           if (this.gameMode === 'ZEN' || this.invulnerableTimer > 0) {
             this.spawnExplosion(obs.group.position, 0x00ffaa, 12);
             this.removeObstacleAt(i);
@@ -667,7 +821,7 @@ export class HyperdriveEngine {
           obs.nearMissed = true;
           this.combo = Math.min(10, this.combo + 1);
           this.comboTimer = 4.5;
-          this.nitro = Math.min(100, this.nitro + 12);
+          this.nitro = Math.min(stats.maxNitro, this.nitro + 12);
           this.score += 250 * this.combo;
           if (this.gameMode === 'TIME_ATTACK') this.timeRemaining += 2.0;
           this.sound.playNearMiss(this.combo);
@@ -706,7 +860,7 @@ export class HyperdriveEngine {
           );
           this.runCredits += creditGain;
           this.score += 300 * this.combo;
-          this.nitro = Math.min(100, this.nitro + 15);
+          this.nitro = Math.min(stats.maxNitro, this.nitro + 15);
           this.sound.playPickup('core');
           this.callbacks.onContractAdvance('cores', 1);
           this.callbacks.onCallout(`+₡ ${creditGain} ENERGY CORE`, 'text-amber-300 neon-text-gold');
@@ -716,7 +870,7 @@ export class HyperdriveEngine {
           this.callbacks.onCallout('AEGIS SHIELD RECHARGED!', 'text-emerald-300 neon-text-cyan');
         } else {
           this.portalBoostTimer = 3.2;
-          this.nitro = 100;
+          this.nitro = stats.maxNitro;
           this.sound.playPickup('portal');
           this.callbacks.onContractAdvance('portals', 1);
           this.callbacks.onCallout('HYPER-WARP PORTAL OVERDRIVE!', 'text-cyan-300 neon-text-cyan');
@@ -795,10 +949,116 @@ export class HyperdriveEngine {
 
     this.dysonCore.rotation.y += dt * 0.25;
     this.dysonRing.rotation.z -= dt * 0.4;
+    const seconds = performance.now() * 0.001;
+    for (let i = 0; i < this.biomeProps.children.length; i++) {
+      const prop = this.biomeProps.children[i];
+      prop.position.z += dz;
+      if (prop.position.z > 26) prop.position.z -= 360;
+      const pose = getSectorPropPose(this.activePropSector, i, seconds);
+      // Absolute animated pose, never += bob/rotation: no drift across frame drops.
+      prop.position.y = (prop.userData.baseY as number) + pose.bob;
+      const baseScale = prop.userData.baseScale as number;
+      prop.scale.setScalar(baseScale * pose.scale);
+      prop.rotation.x = pose.pitch;
+      prop.rotation.y = pose.yaw + (prop.userData.baseYaw as number);
+      prop.rotation.z = pose.roll + (prop.userData.baseRoll as number);
+    }
+  }
+
+  /** Release old sector scenery to avoid leaking GPU buffers during warp transitions. */
+  private clearBiomeProps(): void {
+    const geometries = new Set<THREE.BufferGeometry>();
+    const materials = new Set<THREE.Material>();
+    this.biomeProps.traverse((object) => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      geometries.add(mesh.geometry);
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const material of mats) materials.add(material);
+    });
+    this.biomeProps.clear();
+    for (const geometry of geometries) geometry.dispose();
+    for (const material of materials) material.dispose();
+  }
+
+  private clearAtmosphere(): void {
+    disposeSceneResources(this.atmosphere);
+    this.atmosphere.clear();
+  }
+
+  /**
+   * Map-specific 3D set dressing. Geometries are shared per sector and deliberately
+   * bounded (20 draw objects) so gameplay remains accessible to mobile GPUs.
+   */
+  private rebuildBiomeProps(map: MapSpec): void {
+    this.clearBiomeProps();
+    this.clearAtmosphere();
+    this.atmosphere.add(buildSectorAtmosphere(map.id, map.accentColor));
+    applyAtmosphereQuality(this.atmosphere, this.quality);
+    this.activePropSector = map.id;
+
+    let geometry: THREE.BufferGeometry;
+    let y = 12;
+    let material: THREE.Material;
+
+    switch (map.id) {
+      case 'CRIMSON_FOUNDRY':
+        geometry = new THREE.CylinderGeometry(2.8, 4.2, 25, 8);
+        material = new THREE.MeshStandardMaterial({
+          color: 0x33121a, emissive: map.accentColor, emissiveIntensity: 0.24, metalness: 0.65,
+        });
+        y = 12.5;
+        break;
+      case 'CRYO_GLACIER':
+        geometry = new THREE.ConeGeometry(4, 27, 5);
+        material = new THREE.MeshStandardMaterial({
+          color: 0xa9ecff, emissive: map.gridColor, emissiveIntensity: 0.18,
+          metalness: 0.12, roughness: 0.19, transparent: true, opacity: 0.83,
+        });
+        y = 13.5;
+        break;
+      case 'SOLAR_CORONA':
+        geometry = new THREE.TorusGeometry(6.5, 1.3, 8, 28);
+        material = new THREE.MeshBasicMaterial({ color: map.accentColor });
+        y = 17;
+        break;
+      case 'QUANTUM_VOID':
+        geometry = new THREE.IcosahedronGeometry(6, 1);
+        material = new THREE.MeshBasicMaterial({
+          color: map.gridColor, wireframe: true, transparent: true, opacity: 0.7,
+        });
+        y = 14;
+        break;
+      default:
+        geometry = new THREE.BoxGeometry(5.5, 22, 6);
+        material = new THREE.MeshStandardMaterial({
+          color: 0x0a1f35, emissive: map.gridColor, emissiveIntensity: 0.2,
+          metalness: 0.8, roughness: 0.35,
+        });
+        y = 11;
+        break;
+    }
+
+    for (let i = 0; i < 20; i++) {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.visible = i < environmentPropBudget(this.quality);
+      const side = i % 2 === 0 ? -1 : 1;
+      mesh.position.set(side * (17 + (i % 3) * 4), y + (i % 4), -25 - i * 17);
+      const scale = 0.75 + (i % 4) * 0.16;
+      mesh.scale.set(scale, scale, scale);
+      if (map.id === 'SOLAR_CORONA') mesh.rotation.y = i * 0.4;
+      if (map.id === 'QUANTUM_VOID') mesh.rotation.z = i * 0.17;
+      mesh.userData.baseY = mesh.position.y;
+      mesh.userData.baseScale = scale;
+      mesh.userData.baseYaw = mesh.rotation.y;
+      mesh.userData.baseRoll = mesh.rotation.z;
+      this.biomeProps.add(mesh);
+    }
   }
 
   private updateBiomeColors(dt: number): void {
     const { map } = resolveActiveSector(this.profile.selectedMap, this.distance);
+    if (this.activePropSector !== map.id) this.rebuildBiomeProps(map);
     this.tmpFog.setHex(map.fogColor);
     this.tmpGrid.setHex(map.gridColor);
     this.tmpAccent.setHex(map.accentColor);
@@ -817,12 +1077,11 @@ export class HyperdriveEngine {
     (this.dysonRing.material as THREE.MeshBasicMaterial).color.lerp(this.tmpGrid, dt * 3.0);
   }
 
-  private spawnObstacle(zPos: number): void {
-    const types: ObstacleEntity['type'][] = ['HURDLE', 'PILLAR', 'CRUSHER', 'GATE'];
-    const type = types[Math.floor(Math.random() * types.length)];
+  private spawnObstacle(zPos: number, forcedX?: number, forcedType?: HazardType): void {
+    const type = forcedType ?? pickHazardType(this.distance, this.spawnRandom());
     const group = new THREE.Group();
     const halfLane = CONFIG.laneWidth * 0.52;
-    let xPos = (Math.random() - 0.5) * (halfLane * 1.75);
+    let xPos = forcedX ?? (this.spawnRandom() - 0.5) * (halfLane * 1.75);
     let width = 3.2;
     let height = 3.2;
 
@@ -857,8 +1116,25 @@ export class HyperdriveEngine {
       const block = new THREE.Mesh(new THREE.OctahedronGeometry(1.45, 0), this.obstacleGlowMat);
       block.position.y = 2.0;
       group.add(block);
+    } else if (type === 'MINE') {
+      width = 2.8;
+      height = 2.75;
+      const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1.15, 0), this.obstacleGlowMat);
+      core.position.y = 1.55;
+      const outerRing = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.12, 8, 20), this.obstacleDarkMat);
+      outerRing.rotation.x = Math.PI / 2;
+      outerRing.position.y = 1.55;
+      group.add(core, outerRing);
+    } else if (type === 'DRONE') {
+      width = 3.6;
+      height = 2.75;
+      const fuselage = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.52, 2.3), this.obstacleDarkMat);
+      fuselage.position.y = 1.95;
+      const wings = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, 0.65), this.obstacleGlowMat);
+      wings.position.y = 1.86;
+      group.add(fuselage, wings);
     } else {
-      xPos = (Math.random() - 0.5) * (halfLane * 1.2);
+      xPos = forcedX ?? (this.spawnRandom() - 0.5) * (halfLane * 1.2);
       width = 3.2;
       height = 5.2;
       const pillar = new THREE.Mesh(
@@ -878,16 +1154,16 @@ export class HyperdriveEngine {
       width,
       height,
       nearMissed: false,
-      phase: Math.random() * Math.PI * 2,
+      phase: this.spawnRandom() * Math.PI * 2,
     });
   }
 
   private spawnCollectible(zPos: number): void {
-    const r = Math.random();
+    const r = this.spawnRandom();
     const type: CollectibleEntity['type'] = r < 0.72 ? 'CORE' : r < 0.88 ? 'PORTAL' : 'SHIELD';
     const group = new THREE.Group();
     const halfLane = CONFIG.laneWidth * 0.5;
-    const xPos = (Math.random() - 0.5) * (halfLane * 1.7);
+    const xPos = (this.spawnRandom() - 0.5) * (halfLane * 1.7);
 
     if (type === 'CORE') {
       const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), this.coreMat);
@@ -909,7 +1185,11 @@ export class HyperdriveEngine {
   }
 
   private spawnExplosion(pos: THREE.Vector3, colorHex = 0x00f3ff, count = 24): void {
-    const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+    let mat = this.particleMaterials.get(colorHex);
+    if (!mat) {
+      mat = new THREE.MeshBasicMaterial({ color: colorHex });
+      this.particleMaterials.set(colorHex, mat);
+    }
     for (let i = 0; i < count; i++) {
       const mesh = new THREE.Mesh(this.particleGeo, mat);
       mesh.position.copy(pos);
@@ -962,11 +1242,21 @@ export class HyperdriveEngine {
     this.particles = [];
   }
 
+  private flushDistanceContract(): void {
+    if (this.pendingDistanceContract <= 0) return;
+    const distance = this.pendingDistanceContract;
+    this.pendingDistanceContract = 0;
+    this.callbacks.onContractAdvance('distance', distance);
+  }
+
   private endGame(reasonText: string): void {
+    // Multiple overlapping obstacles may call endGame in one animation frame.
+    // Only the first transition may settle the run rewards.
+    if (this.mode !== 'PLAYING') return;
+    this.flushDistanceContract();
     this.mode = 'GAMEOVER';
     this.endReason = reasonText;
-    this.nitroLatched = false;
-    this.keys.nitro = false;
+    this.clearHeldInputs();
     this.sound.playCrash();
     this.sound.setEngineTelemetry(0, false, false);
     triggerHaptic(this.profile.haptics, [60, 50, 120]);
@@ -986,6 +1276,12 @@ export class HyperdriveEngine {
 
   private emitTelemetry(_force = false): void {
     const { map, sectorIndex } = resolveActiveSector(this.profile.selectedMap, this.distance);
+    // Sorting the metrics ring every frame would distort a low-end mobile benchmark.
+    // Refresh this optional diagnostic display at most twice per second.
+    if (this.debugFrameHud && performance.now() - this.lastHudFrameTimeRefresh >= 500) {
+      this.frameHudSnapshot = this.frameTimes.snapshot();
+      this.lastHudFrameTimeRefresh = performance.now();
+    }
     this.callbacks.onTelemetry({
       mode: this.mode,
       gameMode: this.gameMode,
@@ -995,9 +1291,15 @@ export class HyperdriveEngine {
       distance: Math.floor(this.distance),
       runCredits: Math.floor(this.runCredits),
       speedKmh: Math.floor(this.speed * 7.8),
+      fps: this.sampledFps,
+      frameP95Ms: this.frameHudSnapshot.p95Ms,
+      frameP99Ms: this.frameHudSnapshot.p99Ms,
+      frameOver50MsPercent: this.frameHudSnapshot.over50MsPercent,
       combo: this.combo,
       comboTimer: this.comboTimer,
       nitro: this.nitro,
+      threatLevel: this.threatLevel,
+      maxNitro: getActiveShipStats(this.profile).maxNitro,
       isBoosting: this.isBoosting,
       isCloaked: this.profile.selectedAbility === 'CLOAK' && this.abilityActiveTimer > 0,
       shieldCharges: this.shieldCharges,
@@ -1013,6 +1315,97 @@ export class HyperdriveEngine {
       gyroAngle: this.gyroCurrentAngle,
       isNitroLatched: this.nitroLatched,
     });
+  }
+
+  /**
+   * Read-only counters for development soak tests. No mutable gameplay references
+   * or browser-sensitive renderer objects escape this method.
+   */
+  getDiagnostics(): {
+    mode: PlayMode;
+    gameMode: GameMode;
+    distance: number;
+    fps: number;
+    quality: QualityPreset;
+    frameTimeMedianMs: number;
+    frameTimeP95Ms: number;
+    frameTimeP99Ms: number;
+    frameTimeMaxMs: number;
+    frameOver50MsPercent: number;
+    frameSampleCount: number;
+    shipX: number;
+    shipY: number;
+    analogSteer: number;
+    nitro: number;
+    isBoosting: boolean;
+    runSeed: number;
+    selectedMap: MapId;
+    activeSector: MapId;
+    sectorIndex: number;
+    activePropSector: string | null;
+    softwareRenderer: boolean;
+    obstacles: number;
+    collectibles: number;
+    particles: number;
+    biomeProps: number;
+    gpuGeometries: number;
+    gpuTextures: number;
+    drawCalls: number;
+    triangles: number;
+    contextLost: boolean;
+  } {
+    const { map, sectorIndex } = resolveActiveSector(this.profile.selectedMap, this.distance);
+    const frameTiming = this.frameTimes.snapshot();
+    return {
+      mode: this.mode,
+      gameMode: this.gameMode,
+      distance: Math.floor(this.distance),
+      fps: this.sampledFps,
+      quality: this.quality,
+      frameTimeMedianMs: frameTiming.medianMs,
+      frameTimeP95Ms: frameTiming.p95Ms,
+      frameTimeP99Ms: frameTiming.p99Ms,
+      frameTimeMaxMs: frameTiming.maxMs,
+      frameOver50MsPercent: frameTiming.over50MsPercent,
+      frameSampleCount: frameTiming.samples,
+      shipX: this.shipX,
+      shipY: this.shipY,
+      analogSteer: this.analogSteer,
+      nitro: this.nitro,
+      isBoosting: this.isBoosting,
+      runSeed: this.runSeed,
+      selectedMap: this.profile.selectedMap,
+      activeSector: map.id,
+      sectorIndex,
+      activePropSector: this.activePropSector,
+      softwareRenderer: this.isSoftwareGl,
+      obstacles: this.obstacles.length,
+      collectibles: this.collectibles.length,
+      particles: this.particles.length,
+      biomeProps: this.biomeProps.children.length,
+      gpuGeometries: this.renderer.info.memory.geometries,
+      gpuTextures: this.renderer.info.memory.textures,
+      drawCalls: this.renderer.info.render.calls,
+      triangles: this.renderer.info.render.triangles,
+      contextLost: this.contextLost,
+    };
+  }
+
+  /**
+   * Synthetic warp traversal for browser-only QA. Never available in production.
+   * Use to exercise real sector scenery disposal and physics without waiting
+   * multiple hours on software WebGL rendering.
+   */
+  setDebugDistanceForSoak(distance: number): void {
+    if (!import.meta.env.DEV || this.mode !== 'PLAYING') {
+      throw new Error('Soak distance control requires active development gameplay.');
+    }
+    if (!Number.isFinite(distance) || distance < 0 || distance > 1_000_000) {
+      throw new RangeError('Invalid soak distance.');
+    }
+    this.distance = distance;
+    this.updateBiomeColors(0.05);
+    this.emitTelemetry(true);
   }
 
   // ==================== PUBLIC CONTROLS & API ====================
@@ -1052,8 +1445,15 @@ export class HyperdriveEngine {
     applyLiveryColors(this.shipMaterials, liveryId);
   }
 
-  applyQuality(q: QualityPreset): void {
+  applyQuality(q: QualityPreset, manual = false): void {
+    if (manual) this.manualQualityOverride = true;
     this.quality = q;
+    // Dynamic LOD modifies draw counts without rebuilding/discarding scene assets.
+    this.starGeo.setDrawRange(0, starVertexBudget(q));
+    this.biomeProps.children.forEach((prop, index) => {
+      prop.visible = index < environmentPropBudget(q);
+    });
+    applyAtmosphereQuality(this.atmosphere, q);
     const dpr = window.devicePixelRatio || 1;
     if (this.isSoftwareGl) {
       this.renderer.setPixelRatio(1);
@@ -1072,7 +1472,7 @@ export class HyperdriveEngine {
   cycleQuality(): QualityPreset {
     const order: QualityPreset[] = ['LOW', 'HIGH', 'ULTRA'];
     const next = order[(order.indexOf(this.quality) + 1) % order.length];
-    this.applyQuality(next);
+    this.applyQuality(next, true);
     return next;
   }
 
@@ -1097,16 +1497,27 @@ export class HyperdriveEngine {
     this.hangarPlatformGroup.visible = false;
 
     this.mode = 'PLAYING';
+    this.frameTimes.reset();
+    this.adaptiveQuality.reset();
+    this.frameHudSnapshot = this.frameTimes.snapshot();
+    this.lastHudFrameTimeRefresh = 0;
     this.score = 0;
     this.distance = 0;
+    this.lastGameplaySector = null;
+    this.threatLevel = 1;
+    this.spawnTimer = 0;
+    this.runSeed = getDevRunSeed(window.location.search) ?? generateLocalRunSeed();
+    this.spawnRandom = createSeededRandom(this.runSeed);
+    this.lastSafeLaneIndex = 1;
+    this.previousFormationWasDouble = false;
     this.runCredits = 0;
+    this.pendingDistanceContract = 0;
+    this.distanceContractFlushTimer = 0;
     this.speed = stats.baseSpeed;
     this.combo = 1;
     this.comboTimer = 0;
-    this.nitro = 100;
-    this.isBoosting = false;
-    this.nitroLatched = false;
-    this.keys = { left: false, right: false, nitro: false };
+    this.nitro = stats.maxNitro;
+    this.clearHeldInputs();
     this.portalBoostTimer = 0;
     this.shieldCharges = stats.maxShields;
     this.maxShieldCharges = stats.maxShields;
@@ -1130,7 +1541,7 @@ export class HyperdriveEngine {
 
     for (let z = -90; z >= -360; z -= 42) {
       this.spawnObstacle(z);
-      if (Math.random() < 0.65) this.spawnCollectible(z - 20);
+      if (this.spawnRandom() < 0.65) this.spawnCollectible(z - 20);
     }
 
     this.emitTelemetry(true);
@@ -1138,6 +1549,7 @@ export class HyperdriveEngine {
 
   pauseGame(): void {
     if (this.mode !== 'PLAYING') return;
+    this.clearHeldInputs();
     this.mode = 'PAUSED';
     this.sound.setEngineTelemetry(0, false, false);
     this.emitTelemetry(true);
@@ -1145,16 +1557,18 @@ export class HyperdriveEngine {
 
   resumeGame(): void {
     if (this.mode !== 'PAUSED') return;
+    // A changed grip/rotation during pause must not instantly turn the ship.
+    if (this.profile.controlScheme === 'GYRO') this.recenterGyro();
     this.mode = 'PLAYING';
     this.lastTime = performance.now();
     this.emitTelemetry(true);
   }
 
   returnToMenu(view: MenuView = 'MAIN'): void {
+    this.flushDistanceContract();
     this.mode = 'MENU';
     this.menuView = view;
-    this.nitroLatched = false;
-    this.keys = { left: false, right: false, nitro: false };
+    this.clearHeldInputs();
     this.previewShipId = this.profile.selectedShip;
     this.shipParts = buildPlayerHoverJet(
       this.shipMeshGroup,
@@ -1210,31 +1624,38 @@ export class HyperdriveEngine {
   }
 
   setKey(key: 'left' | 'right' | 'nitro', active: boolean): void {
+    // A late keyboard event while paused must not arm controls for the next resume.
+    if (!acceptsFlightInput(this.mode)) return;
     this.keys[key] = active;
   }
 
   toggleNitroLatch(): void {
+    if (!acceptsFlightInput(this.mode)) return;
     this.nitroLatched = !this.nitroLatched;
     this.emitTelemetry(true);
   }
 
   setNitroLatched(latched: boolean): void {
+    if (latched && !acceptsFlightInput(this.mode)) return;
     this.nitroLatched = latched;
     this.emitTelemetry(true);
   }
 
   setAnalogSteer(value: number): void {
-    this.analogSteer = value;
+    if (!acceptsFlightInput(this.mode)) return;
+    this.analogSteer = clampAnalogSteer(value);
   }
 
   setGyroInput(rawAngle: number): void {
+    if (!acceptsFlightInput(this.mode) || !Number.isFinite(rawAngle)) return;
     if (this.gyroBaselineGamma === null) this.gyroBaselineGamma = rawAngle;
-    const delta = rawAngle - this.gyroBaselineGamma;
-    this.gyroCurrentAngle = delta;
-    this.analogSteer = Math.max(-1, Math.min(1, delta / 24)) * this.profile.sensitivity;
+    const result = getTiltSteering(rawAngle, this.gyroBaselineGamma, this.profile.sensitivity);
+    this.gyroCurrentAngle = result.deltaDegrees;
+    this.analogSteer = result.steering;
   }
 
   recenterGyro(): void {
+    this.analogSteer = 0;
     this.gyroBaselineGamma = null;
     this.gyroCurrentAngle = 0;
     this.emitTelemetry(true);
@@ -1249,17 +1670,32 @@ export class HyperdriveEngine {
     return Math.floor(this.runCredits);
   }
 
+  takeRunCreditsOnExit(): number {
+    const result = consumeFlightCredits(this.mode, this.runCredits);
+    this.runCredits = result.remaining;
+    return result.payout;
+  }
+
   dispose(): void {
+    if (this.disposed) return;
     this.disposed = true;
     cancelAnimationFrame(this.frameId);
     clearTimeout(this.frameId);
 
     window.removeEventListener('resize', this.handleResize);
+    window.removeEventListener('blur', this.handleWindowBlur);
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
 
     this.clearWorldEntities();
+    this.clearBiomeProps();
+    this.clearAtmosphere();
     disposeShipGeometries(this.shipMeshGroup);
+    // Covers static hangar, runway, arches, rails, shield, star geometry
+    // and materials. The scene contains no obstacle or ship mesh at this point.
+    disposeSceneResources(this.scene);
+    this.scene.clear();
 
     this.shipMaterials.hullPrimaryMat.dispose();
     this.shipMaterials.hullSecondaryMat.dispose();
@@ -1274,7 +1710,8 @@ export class HyperdriveEngine {
     this.shieldItemMat.dispose();
     this.portalItemMat.dispose();
     this.particleGeo.dispose();
-    this.starGeo.dispose();
+    for (const mat of this.particleMaterials.values()) mat.dispose();
+    this.particleMaterials.clear();
 
     this.envRenderTarget?.dispose();
     this.composer?.dispose();

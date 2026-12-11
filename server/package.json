@@ -1,0 +1,19 @@
+{
+  "name": "hyperdrive-cloud-api",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node src/main.mjs",
+    "test": "node --test test/*.test.mjs",
+    "migrate": "node src/migrate.mjs"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1",
+    "jose": "^6.0.0"
+  }
+}

@@ -95,11 +95,15 @@ export interface PlayerProfile {
   contracts: ContractItem[];
   controlScheme: ControlScheme;
   sensitivity: number;
+  musicVolume: number;
+  sfxVolume: number;
   haptics: boolean;
   nitroToggleMode: boolean;
   showTouchHud: boolean;
   claimedAchievements: string[];
   lastDailyClaim: number;
+  starterGrantClaimed: boolean;
+  tutorialCompleted: boolean;
 }
 
 export interface AchievementSpec {
@@ -116,6 +120,7 @@ export interface ComputedShipStats {
   baseSpeed: number;
   maxSpeed: number;
   handling: number;
+  maxNitro: number;
   nitroBurnRate: number;
   nitroRegenRate: number;
   maxShields: number;
@@ -133,9 +138,15 @@ export interface HudTelemetry {
   distance: number;
   runCredits: number;
   speedKmh: number;
+  fps: number;
+  frameP95Ms: number;
+  frameP99Ms: number;
+  frameOver50MsPercent: number;
   combo: number;
   comboTimer: number;
   nitro: number;
+  maxNitro: number;
+  threatLevel: number;
   isBoosting: boolean;
   isCloaked: boolean;
   shieldCharges: number;

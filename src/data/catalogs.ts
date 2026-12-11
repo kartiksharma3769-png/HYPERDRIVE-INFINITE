@@ -359,6 +359,7 @@ export function getActiveShipStats(
     baseSpeed: ship.baseSpeed * speedMult,
     maxSpeed: ship.maxSpeed * speedMult,
     handling: ship.handling * handleMult,
+    maxNitro: ship.nitroCap,
     nitroBurnRate,
     nitroRegenRate,
     maxShields: ship.shieldLayers + bonusShield,

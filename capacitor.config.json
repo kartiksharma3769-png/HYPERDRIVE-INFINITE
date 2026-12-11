@@ -1,0 +1,8 @@
+{
+  "appId": "com.hyperdriveinfinite.game",
+  "appName": "Hyperdrive Infinite",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#030409"
+  }
+}

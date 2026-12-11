@@ -23,7 +23,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center sm:p-4 modal-backdrop">
-      <div className="hud-glass w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 pb-safe border-t sm:border border-pink-500/45 space-y-4 text-center sheet-enter">
+      <div role="dialog" aria-modal="true" aria-labelledby="hyperdrive-gameover-title" className="hud-glass w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 pb-safe border-t sm:border border-pink-500/45 space-y-4 text-center sheet-enter">
         <div className="w-10 h-1 bg-slate-600/80 rounded-full mx-auto sm:hidden" />
 
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-pink-500/20 border border-pink-400/40 text-pink-300 font-orbitron text-[10px] font-bold tracking-widest uppercase">
@@ -31,7 +31,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
           <span>{telemetry.endReason}</span>
         </div>
 
-        <h2 className="font-orbitron text-2xl sm:text-3xl font-black text-white neon-text-pink">
+        <h2 id="hyperdrive-gameover-title" className="font-orbitron text-2xl sm:text-3xl font-black text-white neon-text-pink">
           FLIGHT TERMINATED
         </h2>
 
@@ -75,6 +75,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
           <button
             type="button"
             onClick={onRestart}
+            autoFocus
             className="cyber-btn w-full min-h-[52px] bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 font-orbitron font-black text-sm tracking-widest uppercase flex items-center justify-center gap-2 cursor-pointer"
           >
             <RotateCw className="w-4 h-4" /> PLAY AGAIN

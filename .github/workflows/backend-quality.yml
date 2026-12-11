@@ -1,0 +1,48 @@
+name: Cloud API unit and security contract tests
+
+on:
+  push:
+    branches: [development]
+    paths:
+      - 'server/**'
+      - '.github/workflows/backend-quality.yml'
+  pull_request:
+    paths:
+      - 'server/**'
+      - '.github/workflows/backend-quality.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hyperdrive
+          POSTGRES_PASSWORD: ci-test-password
+          POSTGRES_DB: hyperdrive
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hyperdrive"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgres://hyperdrive:ci-test-password@127.0.0.1:5432/hyperdrive
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install API dependencies
+        run: npm --prefix server install --no-audit --no-fund
+      - name: Apply PostgreSQL schema migrations
+        run: npm --prefix server run migrate
+      - name: Run API security and real database integration tests
+        run: npm --prefix server test

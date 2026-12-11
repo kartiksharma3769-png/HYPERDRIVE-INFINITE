@@ -32,7 +32,20 @@ import type {
   ShipId,
   UpgradeId,
 } from './types/game';
-import { loadProfile, saveProfile, triggerHaptic } from './utils/storage';
+import {
+  claimStarterGrant,
+  claimDailyCrate,
+  DAILY_CRATE_CREDITS,
+  MYSTERY_POD_COST,
+  purchaseMysteryPod,
+  STARTER_GRANT_CREDITS,
+} from './utils/rewards';
+import { createDefaultProfile, loadProfile, saveProfile, triggerHaptic } from './utils/storage';
+import { decodeProfileBackup, encodeProfileBackup, MAX_BACKUP_BYTES } from './utils/profileBackup';
+import { DeviceQaRecorder } from './utils/deviceQaRecorder';
+import { advanceTutorialProgress, type TutorialAction } from './utils/tutorial';
+import { advanceContractProgress } from './utils/contractProgress';
+import { TutorialOverlay } from './components/TutorialOverlay';
 
 const INITIAL_TELEMETRY: HudTelemetry = {
   mode: 'MENU',
@@ -43,9 +56,15 @@ const INITIAL_TELEMETRY: HudTelemetry = {
   distance: 0,
   runCredits: 0,
   speedKmh: 452,
+  fps: 0,
+  frameP95Ms: 0,
+  frameP99Ms: 0,
+  frameOver50MsPercent: 0,
   combo: 1,
   comboTimer: 0,
   nitro: 100,
+  maxNitro: 100,
+  threatLevel: 1,
   isBoosting: false,
   isCloaked: false,
   shieldCharges: 1,
@@ -66,9 +85,12 @@ export default function App() {
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<HyperdriveEngine | null>(null);
   const soundRef = useRef<CyberSoundEngine | null>(null);
+  const deviceQaRecorderRef = useRef(new DeviceQaRecorder());
 
   const [profile, setProfile] = useState<PlayerProfile>(() => loadProfile());
   const profileRef = useRef<PlayerProfile>(profile);
+  const [tutorialStep, setTutorialStep] = useState(0);
+  const tutorialStepRef = useRef(0);
 
   const [telemetry, setTelemetry] = useState<HudTelemetry>(INITIAL_TELEMETRY);
   const [lobbyTab, setLobbyTab] = useState<LobbyTab>('LOBBY');
@@ -109,16 +131,41 @@ export default function App() {
 
   const commitProfile = useCallback(
     (updater: (prev: PlayerProfile) => PlayerProfile) => {
-      setProfile((prev) => {
-        const next = updater(prev);
-        profileRef.current = next;
-        saveProfile(next);
-        engineRef.current?.updateProfile(next);
-        return next;
-      });
+      // The ref is the single synchronous transaction source, including within rapid touch events.
+      // Avoid persistence and engine mutations inside a React state updater (may be replayed).
+      const previous = profileRef.current;
+      const next = updater(previous);
+      if (next === previous) return;
+      profileRef.current = next;
+      saveProfile(next);
+      engineRef.current?.updateProfile(next);
+      setProfile(next);
     },
     [],
   );
+
+  const advanceTutorial = useCallback((action: TutorialAction) => {
+    if (profileRef.current.tutorialCompleted) return;
+    const next = advanceTutorialProgress(tutorialStepRef.current, action);
+    if (next === tutorialStepRef.current) return;
+    tutorialStepRef.current = next;
+    setTutorialStep(next);
+    if (next === 4) {
+      const completed = { ...profileRef.current, tutorialCompleted: true };
+      profileRef.current = completed;
+      setProfile(completed);
+      saveProfile(completed);
+      engineRef.current?.updateProfile(completed);
+      showToast('FLIGHT TRAINING COMPLETE!');
+    }
+  }, [showToast]);
+
+  const handleSkipTutorial = () => {
+    tutorialStepRef.current = 4;
+    setTutorialStep(4);
+    commitProfile((prev) => ({ ...prev, tutorialCompleted: true }));
+    showToast('FLIGHT TRAINING SKIPPED');
+  };
 
   // Mount Three.js Engine & Web Audio Synthesizer once
   useEffect(() => {
@@ -136,36 +183,20 @@ export default function App() {
         pushCallout(text, colorClass);
       },
       onContractAdvance: (type: ContractType, amount: number) => {
-        const cur = profileRef.current;
-        let completedReward = 0;
-        let updatedAny = false;
-        const nextContracts = cur.contracts.map((c) => {
-          if (c.type !== type) return c;
-          updatedAny = true;
-          const nextProg = c.progress + amount;
-          if (nextProg >= c.target) {
-            completedReward += c.reward;
-            return createContract(Math.floor(Math.random() * 10));
-          }
-          return { ...c, progress: nextProg };
-        });
-
-        if (!updatedAny) return;
-
-        const nextProfile: PlayerProfile = {
-          ...cur,
-          credits: cur.credits + completedReward,
-          contracts: nextContracts,
-        };
-        profileRef.current = nextProfile;
-        setProfile(nextProfile);
-
-        if (completedReward > 0) {
-          saveProfile(nextProfile);
+        const result = advanceContractProgress(
+          profileRef.current, type, amount,
+          () => createContract(Math.floor(Math.random() * 10)),
+        );
+        if (!result.updated) return;
+        // Persist *partial* progress too, not only completed rewards.
+        profileRef.current = result.profile;
+        saveProfile(result.profile);
+        setProfile(result.profile);
+        engineRef.current?.updateProfile(result.profile);
+        if (result.reward > 0) {
           sound.playPickup('buy');
-          pushCallout(`CONTRACT COMPLETE! +₡ ${completedReward}`, 'text-amber-300 neon-text-gold');
+          pushCallout(`CONTRACT COMPLETE! +₡ ${result.reward}`, 'text-amber-300 neon-text-gold');
         }
-        engineRef.current?.updateProfile(nextProfile);
       },
       onRunComplete: ({ score, distance, runCredits, isNewRecord }) => {
         commitProfile((prev) => ({
@@ -182,7 +213,57 @@ export default function App() {
 
     engineRef.current = engine;
 
+    // Expose read-only diagnostics to local automated tests, never to production builds.
+    const debugWindow = window as Window & {
+      __hyperdriveDiagnostics?: () => ReturnType<HyperdriveEngine['getDiagnostics']>;
+      __hyperdriveSoakControls?: {
+        selectMap: (mapId: MapId) => void;
+        setQuality: (quality: QualityPreset) => void;
+        setDistance: (distance: number) => void;
+        setControlScheme: (scheme: ControlScheme) => void;
+        previewShip: (shipId: ShipId) => void;
+      };
+    };
+    if (import.meta.env.DEV && new URLSearchParams(location.search).get('debugSoak') === '1') {
+      debugWindow.__hyperdriveDiagnostics = () => engine.getDiagnostics();
+      debugWindow.__hyperdriveSoakControls = {
+        selectMap: (mapId) => {
+          if (!MAPS_CATALOG.some((map) => map.id === mapId)) {
+            throw new RangeError('Unknown QA map.');
+          }
+          // Isolated QA browser only. Never persist synthetic sector selection.
+          const next = { ...profileRef.current, selectedMap: mapId };
+          profileRef.current = next;
+          engine.updateProfile(next);
+        },
+        setQuality: (quality) => {
+          if (!(['LOW', 'HIGH', 'ULTRA'] as QualityPreset[]).includes(quality)) {
+            throw new RangeError('Unknown QA graphics preset.');
+          }
+          engine.applyQuality(quality, true);
+        },
+        setDistance: (distance) => engine.setDebugDistanceForSoak(distance),
+        setControlScheme: (scheme) => {
+          if (!(['JOYSTICK', 'SLIDE', 'GYRO'] as ControlScheme[]).includes(scheme)) {
+            throw new RangeError('Invalid QA steering mode');
+          }
+          engine.recenterGyro();
+          const next = { ...profileRef.current, controlScheme: scheme };
+          profileRef.current = next;
+          engine.updateProfile(next);
+        },
+        previewShip: (shipId) => {
+          if (!SHIPS_CATALOG.some((ship) => ship.id === shipId)) {
+            throw new RangeError('Unknown QA preview ship');
+          }
+          engine.setPreviewShip(shipId);
+        },
+      };
+    }
+
     return () => {
+      delete debugWindow.__hyperdriveDiagnostics;
+      delete debugWindow.__hyperdriveSoakControls;
       engine.dispose();
       sound.dispose();
       engineRef.current = null;
@@ -193,6 +274,27 @@ export default function App() {
     };
   }, [commitProfile, pushCallout]);
 
+  // Opt-in QA mode samples actual in-browser frame pacing; no telemetry upload.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('debugFps') !== '1') return;
+    const timer = window.setInterval(() => {
+      const engine = engineRef.current;
+      if (engine) deviceQaRecorderRef.current.record(engine.getDiagnostics(), performance.now() / 1000);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // Apply saved volume levels even when audio has not yet been unlocked.
+  useEffect(() => {
+    soundRef.current?.setMix(profile.musicVolume, profile.sfxVolume);
+  }, [profile.musicVolume, profile.sfxVolume]);
+
+  // Music follows active game state; browser audio is initialized only after a user gesture.
+  useEffect(() => {
+    const mode = telemetry.mode === 'PLAYING' ? 'FLIGHT' : telemetry.mode;
+    soundRef.current?.setMusicMode(mode);
+  }, [telemetry.mode]);
+
   // Keyboard Flight Controls (also works when playing on tablets / external keyboards)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -200,16 +302,29 @@ export default function App() {
       const engine = engineRef.current;
       if (!engine) return;
 
-      if (code === 'ArrowLeft' || code === 'KeyA') engine.setKey('left', true);
-      if (code === 'ArrowRight' || code === 'KeyD') engine.setKey('right', true);
+      if (code === 'ArrowLeft' || code === 'KeyA') {
+        engine.setKey('left', true);
+        if (telemetry.mode === 'PLAYING') advanceTutorial('steer');
+      }
+      if (code === 'ArrowRight' || code === 'KeyD') {
+        engine.setKey('right', true);
+        if (telemetry.mode === 'PLAYING') advanceTutorial('steer');
+      }
       if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') {
         if (telemetry.mode === 'PLAYING') {
           e.preventDefault();
           engine.triggerJump();
+          advanceTutorial('jump');
         }
       }
-      if (code === 'ShiftLeft' || code === 'ShiftRight') engine.setKey('nitro', true);
-      if (code === 'KeyE') engine.triggerAbility();
+      if (code === 'ShiftLeft' || code === 'ShiftRight') {
+        engine.setKey('nitro', true);
+        if (telemetry.mode === 'PLAYING') advanceTutorial('nitro');
+      }
+      if (code === 'KeyE') {
+        engine.triggerAbility();
+        if (telemetry.mode === 'PLAYING') advanceTutorial('ability');
+      }
       if (code === 'KeyC') engine.cycleCamera();
       if (code === 'Escape' || code === 'KeyP') {
         if (settingsOpen) {
@@ -239,18 +354,21 @@ export default function App() {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [playStoreOpen, settingsOpen, telemetry.mode]);
+  }, [advanceTutorial, playStoreOpen, settingsOpen, telemetry.mode]);
 
   // Device Orientation Gyroscope Handler
   useEffect(() => {
     const onDeviceOrientation = (e: DeviceOrientationEvent) => {
       if (profileRef.current.controlScheme !== 'GYRO') return;
-      const rawAngle = window.innerWidth > window.innerHeight ? e.beta || 0 : e.gamma || 0;
+      const rawAngle = window.innerWidth > window.innerHeight ? e.beta : e.gamma;
+      // Missing orientation sensor data must not masquerade as a neutral 0°.
+      if (rawAngle === null || !Number.isFinite(rawAngle)) return;
       engineRef.current?.setGyroInput(rawAngle);
+      if (Math.abs(rawAngle) > 10) advanceTutorial('steer');
     };
     window.addEventListener('deviceorientation', onDeviceOrientation);
     return () => window.removeEventListener('deviceorientation', onDeviceOrientation);
-  }, []);
+  }, [advanceTutorial]);
 
   // 360° Turntable Drag Listeners on Canvas
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -301,6 +419,53 @@ export default function App() {
     setMuted(isNowMuted);
   };
 
+  const handleExportQaReport = () => {
+    const recorder = deviceQaRecorderRef.current;
+    if (recorder.count === 0) {
+      showToast('NO FLIGHT SAMPLES YET — PLAY FOR AT LEAST 5 SECONDS');
+      return;
+    }
+    const blob = new Blob([JSON.stringify(recorder.report(), null, 2)],
+      { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'hyperdrive-device-qa-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+    showToast('LOCAL DEVICE QA REPORT EXPORTED');
+  };
+
+  const handleExportSave = () => {
+    const url = URL.createObjectURL(new Blob([encodeProfileBackup(profileRef.current)],
+      { type: 'application/json' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'hyperdrive-save-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+    showToast('LOCAL SAVE EXPORTED — KEEP BACKUP PRIVATE');
+  };
+
+  const handleImportSave = async (file: File) => {
+    try {
+      if (file.size > MAX_BACKUP_BYTES) throw Error('Oversized save');
+      const loaded = decodeProfileBackup(await file.text(), createDefaultProfile());
+      if (!window.confirm('Replace your existing local progress with this save backup?')) return;
+      commitProfile(() => loaded);
+      setPreviewShipId(loaded.selectedShip);
+      engineRef.current?.setPreviewShip(loaded.selectedShip);
+      engineRef.current?.setLivery(loaded.selectedLivery);
+      showToast('LOCAL BACKUP RESTORED — NOT CLOUD SYNC');
+    } catch {
+      showToast('INVALID OR UNSUPPORTED GAME SAVE');
+    }
+  };
+
   const handleToggleFullscreen = () => {
     if (!document.fullscreenElement) {
       document.documentElement.requestFullscreen?.().catch(() => {});
@@ -318,7 +483,7 @@ export default function App() {
 
   const handleReturnToLobby = () => {
     if (telemetry.mode === 'PLAYING' || telemetry.mode === 'PAUSED') {
-      const earned = engineRef.current?.getCurrentRunCredits() || 0;
+      const earned = engineRef.current?.takeRunCreditsOnExit() || 0;
       if (earned > 0) {
         commitProfile((prev) => ({
           ...prev,
@@ -339,7 +504,7 @@ export default function App() {
   };
 
   const handleSelectQuality = (q: QualityPreset) => {
-    engineRef.current?.applyQuality(q);
+    engineRef.current?.applyQuality(q, true);
     showToast(`GRAPHICS PRESET: ${q}`);
   };
 
@@ -364,13 +529,14 @@ export default function App() {
     if (!ship) return;
     setPreviewShipId(shipId);
 
-    if (profile.unlockedShips.includes(shipId)) {
+    const current = profileRef.current;
+    if (current.unlockedShips.includes(shipId)) {
       commitProfile((prev) => ({ ...prev, selectedShip: shipId }));
       engineRef.current?.setPreviewShip(shipId);
       soundRef.current?.playPickup('buy');
       triggerHaptic(profile.haptics, 15);
       showToast(`${ship.name} EQUIPPED!`);
-    } else if (profile.credits >= ship.cost) {
+    } else if (current.credits >= ship.cost) {
       commitProfile((prev) => ({
         ...prev,
         credits: prev.credits - ship.cost,
@@ -382,7 +548,7 @@ export default function App() {
       triggerHaptic(profile.haptics, [18, 25, 18]);
       showToast(`UNLOCKED ${ship.name}!`);
     } else {
-      showToast('INSUFFICIENT CREDITS — CLAIM GRANT IN SUPPLY');
+      showToast('INSUFFICIENT CREDITS — EARN MORE IN FLIGHT OR SUPPLY');
     }
   };
 
@@ -390,10 +556,11 @@ export default function App() {
     soundRef.current?.init();
     const u = UPGRADES_CATALOG.find((item) => item.id === upgradeId);
     if (!u) return;
-    const tier = profile.upgrades[upgradeId] || 1;
+    const current = profileRef.current;
+    const tier = current.upgrades[upgradeId] || 1;
     if (tier >= 5) return;
     const cost = u.baseCost * tier;
-    if (profile.credits >= cost) {
+    if (current.credits >= cost) {
       commitProfile((prev) => ({
         ...prev,
         credits: prev.credits - cost,
@@ -411,12 +578,13 @@ export default function App() {
     soundRef.current?.init();
     const m = MAPS_CATALOG.find((item) => item.id === mapId);
     if (!m) return;
-    if (profile.unlockedMaps.includes(mapId)) {
+    const current = profileRef.current;
+    if (current.unlockedMaps.includes(mapId)) {
       commitProfile((prev) => ({ ...prev, selectedMap: mapId }));
       soundRef.current?.playPickup('buy');
       triggerHaptic(profile.haptics, 12);
       showToast(`SECTOR SET TO ${m.name}`);
-    } else if (profile.credits >= m.cost) {
+    } else if (current.credits >= m.cost) {
       commitProfile((prev) => ({
         ...prev,
         credits: prev.credits - m.cost,
@@ -435,13 +603,14 @@ export default function App() {
     soundRef.current?.init();
     const l = LIVERIES_CATALOG.find((item) => item.id === liveryId);
     if (!l) return;
-    if (profile.unlockedLiveries.includes(liveryId)) {
+    const current = profileRef.current;
+    if (current.unlockedLiveries.includes(liveryId)) {
       commitProfile((prev) => ({ ...prev, selectedLivery: liveryId }));
       engineRef.current?.setLivery(liveryId);
       soundRef.current?.playPickup('buy');
       triggerHaptic(profile.haptics, 12);
       showToast(`LIVERY APPLIED: ${l.name}`);
-    } else if (profile.credits >= l.cost) {
+    } else if (current.credits >= l.cost) {
       commitProfile((prev) => ({
         ...prev,
         credits: prev.credits - l.cost,
@@ -461,12 +630,13 @@ export default function App() {
     soundRef.current?.init();
     const a = ABILITIES_CATALOG.find((item) => item.id === abilityId);
     if (!a) return;
-    if (profile.unlockedAbilities.includes(abilityId)) {
+    const current = profileRef.current;
+    if (current.unlockedAbilities.includes(abilityId)) {
       commitProfile((prev) => ({ ...prev, selectedAbility: abilityId }));
       soundRef.current?.playPickup('buy');
       triggerHaptic(profile.haptics, 12);
       showToast(`TECH EQUIPPED: ${a.name}`);
-    } else if (profile.credits >= a.cost) {
+    } else if (current.credits >= a.cost) {
       commitProfile((prev) => ({
         ...prev,
         credits: prev.credits - a.cost,
@@ -483,59 +653,64 @@ export default function App() {
 
   // Supply & Trophies Handlers
   const handleClaimInstantGrant = () => {
+    if (profileRef.current.starterGrantClaimed) {
+      showToast('STARTER GRANT ALREADY CLAIMED');
+      return;
+    }
     soundRef.current?.init();
-    commitProfile((prev) => ({ ...prev, credits: prev.credits + 2500 }));
+    // Idempotent updater prevents repeated credit awards from rapid clicks.
+    commitProfile(claimStarterGrant);
     soundRef.current?.playPickup('buy');
-    triggerHaptic(profile.haptics, 20);
-    showToast('+₡ 2,500 HYPERION GRANT ADDED!');
+    triggerHaptic(profileRef.current.haptics, 20);
+    showToast(`+₡ ${STARTER_GRANT_CREDITS.toLocaleString()} ONE-TIME STARTER GRANT CLAIMED!`);
   };
 
   const handleClaimDailyCrate = () => {
-    soundRef.current?.init();
-    const nowDay = Math.floor(Date.now() / (1000 * 60 * 60 * 24));
-    if (profile.lastDailyClaim === nowDay) {
-      showToast('DAILY STIPEND ALREADY CLAIMED TODAY — USE GRANT OR PODS!');
+    const utcDay = Math.floor(Date.now() / 86_400_000);
+    const next = claimDailyCrate(profileRef.current, utcDay);
+    if (next === profileRef.current) {
+      showToast('DAILY STIPEND ALREADY CLAIMED TODAY');
       return;
     }
-    commitProfile((prev) => ({
-      ...prev,
-      lastDailyClaim: nowDay,
-      credits: prev.credits + 1500,
-    }));
+    // Immediately update the canonical profile before another touch event can fire.
+    profileRef.current = next;
+    setProfile(next);
+    saveProfile(next);
+    engineRef.current?.updateProfile(next);
+    soundRef.current?.init();
     soundRef.current?.playPickup('buy');
-    triggerHaptic(profile.haptics, 25);
-    showToast('DAILY SUPPLY CRATE CLAIMED (+₡ 1,500)!');
+    triggerHaptic(next.haptics, 25);
+    showToast(`DAILY SUPPLY CRATE CLAIMED (+₡ ${DAILY_CRATE_CREDITS.toLocaleString()})!`);
   };
 
   const handleOpenMysteryPod = () => {
-    soundRef.current?.init();
-    if (profile.credits < 500) {
-      showToast('NEED ₡ 500 — CLAIM FREE RESEARCH GRANT ABOVE!');
+    // Read and update the latest profile synchronously so rapid taps cannot overspend.
+    const result = purchaseMysteryPod(profileRef.current, Math.random());
+    if (!result) {
+      showToast(`NEED ₡ ${MYSTERY_POD_COST.toLocaleString()} — EARN MORE CREDITS IN FLIGHT!`);
       return;
     }
-    const roll = Math.random();
-    let prize = 950;
-    let rewardText = 'SUPPLY POD OPENED: +₡ 950 CREDITS!';
-    if (roll < 0.18) {
-      prize = 5000;
-      rewardText = 'JACKPOT! +₡ 5,000 QUANTUM CORE!';
-    } else if (roll < 0.5) {
-      prize = 1800;
-      rewardText = 'RARE DROP! +₡ 1,800 CREDITS!';
-    }
-    commitProfile((prev) => ({
-      ...prev,
-      credits: prev.credits - 500 + prize,
-    }));
+
+    profileRef.current = result.profile;
+    saveProfile(result.profile);
+    engineRef.current?.updateProfile(result.profile);
+    setProfile(result.profile);
+
+    soundRef.current?.init();
     soundRef.current?.playPickup('portal');
-    triggerHaptic(profile.haptics, [20, 30, 20]);
+    triggerHaptic(result.profile.haptics, [20, 30, 20]);
+    const net = result.netCredits >= 0
+      ? `NET +₡ ${result.netCredits.toLocaleString()}`
+      : `NET -₡ ${Math.abs(result.netCredits).toLocaleString()}`;
+    const rewardText = `${result.drop.tier} DROP: ₡ ${result.drop.rewardCredits.toLocaleString()} PAYOUT (${net})`;
     setLastMysteryResult(rewardText);
     showToast(rewardText);
   };
 
   const handleClaimTrophy = (achId: string) => {
     const ach = ACHIEVEMENTS_CATALOG.find((a) => a.id === achId);
-    if (!ach || profile.claimedAchievements.includes(achId) || !ach.check(profile)) return;
+    const current = profileRef.current;
+    if (!ach || current.claimedAchievements.includes(achId) || !ach.check(current)) return;
     commitProfile((prev) => ({
       ...prev,
       claimedAchievements: [...prev.claimedAchievements, achId],
@@ -548,8 +723,9 @@ export default function App() {
 
   const handleClaimAllTrophies = () => {
     soundRef.current?.init();
+    const current = profileRef.current;
     const ready = ACHIEVEMENTS_CATALOG.filter(
-      (a) => a.check(profile) && !profile.claimedAchievements.includes(a.id),
+      (a) => a.check(current) && !current.claimedAchievements.includes(a.id),
     );
     if (ready.length === 0) {
       showToast('NO UNCLAIMED TROPHIES READY YET');
@@ -572,6 +748,14 @@ export default function App() {
     engineRef.current?.recenterGyro();
     commitProfile((prev) => ({ ...prev, controlScheme: scheme }));
     triggerHaptic(profile.haptics, 12);
+  };
+
+  const handleMusicVolume = (volume: number) => {
+    commitProfile(prev => ({ ...prev, musicVolume: volume }));
+  };
+
+  const handleSfxVolume = (volume: number) => {
+    commitProfile(prev => ({ ...prev, sfxVolume: volume }));
   };
 
   const handleChangeSensitivity = (sens: number) => {
@@ -660,13 +844,10 @@ export default function App() {
         </div>
       </div>
 
-      {/* In-Game Mobile Flight HUD Overlay */}
+      {/* Unmount flight controls outside active play: no invisible touch targets beneath dialogs. */}
+      {telemetry.mode === 'PLAYING' && (
       <HudOverlay
-        visible={
-          telemetry.mode === 'PLAYING' ||
-          telemetry.mode === 'PAUSED' ||
-          telemetry.mode === 'GAMEOVER'
-        }
+        visible={true}
         telemetry={telemetry}
         profile={profile}
         muted={muted}
@@ -678,11 +859,33 @@ export default function App() {
         }}
         onToggleMute={handleToggleMute}
         onPause={() => engineRef.current?.pauseGame()}
-        onJump={() => engineRef.current?.triggerJump()}
-        onTriggerAbility={() => engineRef.current?.triggerAbility()}
-        onAnalogSteer={(val) => engineRef.current?.setAnalogSteer(val)}
-        onNitroHold={(active) => engineRef.current?.setKey('nitro', active)}
-        onNitroToggle={() => engineRef.current?.toggleNitroLatch()}
+        onJump={() => {
+          engineRef.current?.triggerJump();
+          if (telemetry.mode === 'PLAYING') advanceTutorial('jump');
+        }}
+        onTriggerAbility={() => {
+          engineRef.current?.triggerAbility();
+          if (telemetry.mode === 'PLAYING') advanceTutorial('ability');
+        }}
+        onAnalogSteer={(val) => {
+          engineRef.current?.setAnalogSteer(val);
+          if (telemetry.mode === 'PLAYING' && Math.abs(val) > 0.35) advanceTutorial('steer');
+        }}
+        onNitroHold={(active) => {
+          engineRef.current?.setKey('nitro', active);
+          if (active && telemetry.mode === 'PLAYING') advanceTutorial('nitro');
+        }}
+        onNitroToggle={() => {
+          engineRef.current?.toggleNitroLatch();
+          if (telemetry.mode === 'PLAYING') advanceTutorial('nitro');
+        }}
+      />
+      )}
+
+      <TutorialOverlay
+        visible={telemetry.mode === 'PLAYING' && !profile.tutorialCompleted}
+        step={tutorialStep}
+        onSkip={handleSkipTutorial}
       />
 
       {/* Persistent Mobile Game Lobby Shell (LOBBY | GARAGE | MISSIONS | SUPPLY) */}
@@ -719,7 +922,7 @@ export default function App() {
 
       {/* Mobile Pause Bottom-Sheet */}
       <PauseModal
-        visible={telemetry.mode === 'PAUSED'}
+        visible={telemetry.mode === 'PAUSED' && !settingsOpen}
         profile={profile}
         quality={telemetry.quality}
         onSelectControlScheme={handleSelectControlScheme}
@@ -752,6 +955,12 @@ export default function App() {
         onToggleNitroMode={handleToggleNitroMode}
         onToggleTouchHud={handleToggleTouchHud}
         onRequestGyroPermission={handleRequestGyroPermission}
+        onChangeMusicVolume={handleMusicVolume}
+        onChangeSfxVolume={handleSfxVolume}
+        onExportSave={handleExportSave}
+        onImportSave={handleImportSave}
+        showQaReport={new URLSearchParams(window.location.search).get('debugFps') === '1'}
+        onExportQaReport={handleExportQaReport}
         onSaveAndApply={() => {
           setSettingsOpen(false);
           showToast('MOBILE FLIGHT CONFIG SAVED');

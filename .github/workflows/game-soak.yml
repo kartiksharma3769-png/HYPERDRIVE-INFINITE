@@ -1,0 +1,68 @@
+name: Extended WebGL game soak
+
+on:
+  push:
+    branches: [development]
+    paths:
+      - '.github/workflows/game-soak.yml'
+      - 'scripts/game-soak.mjs'
+      - 'src/engine/**'
+      - 'src/App.tsx'
+  workflow_dispatch:
+    inputs:
+      duration_seconds:
+        description: 'Natural Zen flight duration; use 1800 for a 30-minute synthetic browser soak'
+        required: true
+        type: choice
+        default: '135'
+        options:
+          - '135'
+          - '600'
+          - '1800'
+
+permissions:
+  contents: read
+
+jobs:
+  soak:
+    name: Zen endurance, six warps, graphics presets and restarts
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+      - name: Install project and browser tooling
+        run: |
+          bun install --frozen-lockfile
+          bun add --dev playwright@1
+          bunx playwright install --with-deps chromium
+      - name: Start development game
+        run: |
+          (bun run dev > /tmp/hyperdrive-soak-vite.log 2>&1 &)
+          for n in $(seq 1 50); do
+            curl -fsS http://127.0.0.1:3000 >/dev/null && exit 0
+            sleep 1
+          done
+          cat /tmp/hyperdrive-soak-vite.log
+          exit 1
+      - name: Run multi-sector graphics and gameplay endurance checks
+        env:
+          SOAK_SECONDS: ${{ inputs.duration_seconds || '135' }}
+        run: node scripts/game-soak.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: webgl-soak-report
+          path: artifacts/game-soak-*.json
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: webgl-soak-failure-screen
+          path: artifacts/game-soak-*.png
+          if-no-files-found: ignore
+          retention-days: 7

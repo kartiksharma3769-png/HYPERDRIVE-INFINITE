@@ -14,6 +14,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { ABILITIES_CATALOG } from '../data/catalogs';
+import { nitroFillPercent } from '../utils/flightMath';
+import { claimPointer, isPointerOwner } from '../utils/pointerOwner';
 import type { CalloutMessage, HudTelemetry, PlayerProfile } from '../types/game';
 
 interface HudOverlayProps {
@@ -50,17 +52,19 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
   onNitroToggle,
 }) => {
   const joyRef = useRef<HTMLDivElement | null>(null);
-  const joyActiveRef = useRef(false);
+  const joyPointerRef = useRef<number | null>(null);
+  const joyJumpLatchedRef = useRef(false);
   const joyCenterRef = useRef({ x: 0, y: 0 });
   const [joyOffset, setJoyOffset] = useState({ x: 0, y: 0 });
 
   const slideRef = useRef<HTMLDivElement | null>(null);
-  const slideActiveRef = useRef(false);
+  const slidePointerRef = useRef<number | null>(null);
   const slideStartYRef = useRef(0);
   const [slidePercent, setSlidePercent] = useState(50);
 
   // Full-screen swipe gesture zone (upper/center canvas)
-  const swipeActiveRef = useRef(false);
+  const swipePointerRef = useRef<number | null>(null);
+  const nitroPointerRef = useRef<number | null>(null);
   const swipeOriginRef = useRef({ x: 0, y: 0 });
 
   const abilitySpec =
@@ -78,47 +82,60 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
   const circum = 182;
   const dashOffset = circum * (1 - abilityPct);
-  const nitroPct = Math.max(0, Math.min(100, telemetry.nitro));
+  const nitroPct = nitroFillPercent(telemetry.nitro, telemetry.maxNitro);
+  // Developer/device benchmark: add ?debugFps=1 to the game URL.
+  const showFps = typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('debugFps') === '1';
   const comboPct = Math.max(0, Math.min(100, (telemetry.comboTimer / 4.5) * 100));
   const gyroPct = Math.max(10, Math.min(90, 50 + (telemetry.gyroAngle / 25) * 40));
 
   const handleJoyPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!joyRef.current) return;
+    if (!joyRef.current || joyPointerRef.current !== null) return;
     e.stopPropagation();
-    joyActiveRef.current = true;
+    joyPointerRef.current = claimPointer(joyPointerRef.current, e.pointerId);
     const rect = joyRef.current.getBoundingClientRect();
     joyCenterRef.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     joyRef.current.setPointerCapture(e.pointerId);
+    // Direct touch at an off-centre position should steer without requiring a drag.
+    handleJoyPointerMove(e);
   };
 
   const handleJoyPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!joyActiveRef.current) return;
+    if (!isPointerOwner(joyPointerRef.current, e.pointerId)) return;
     const dx = e.clientX - joyCenterRef.current.x;
     const dy = e.clientY - joyCenterRef.current.y;
-    const maxR = 44;
+    const maxR = Math.max(18, Math.min(44, (joyRef.current?.clientWidth || 128) / 2 - 22));
     const clampedX = Math.max(-maxR, Math.min(maxR, dx));
     const clampedY = Math.max(-maxR, Math.min(maxR, dy));
     setJoyOffset({ x: clampedX, y: clampedY });
     onAnalogSteer((clampedX / maxR) * profile.sensitivity);
-    if (dy < -34) onJump();
+    if (dy < -34 && !joyJumpLatchedRef.current) {
+      joyJumpLatchedRef.current = true;
+      onJump();
+    } else if (dy > -18) {
+      joyJumpLatchedRef.current = false;
+    }
   };
 
-  const resetJoy = () => {
-    joyActiveRef.current = false;
+  const resetJoy = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isPointerOwner(joyPointerRef.current, e.pointerId)) return;
+    joyPointerRef.current = null;
+    joyJumpLatchedRef.current = false;
     setJoyOffset({ x: 0, y: 0 });
     onAnalogSteer(0);
   };
 
   const handleSlidePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!slideRef.current) return;
+    if (!slideRef.current || slidePointerRef.current !== null) return;
     e.stopPropagation();
-    slideActiveRef.current = true;
+    slidePointerRef.current = claimPointer(slidePointerRef.current, e.pointerId);
     slideStartYRef.current = e.clientY;
     slideRef.current.setPointerCapture(e.pointerId);
+    handleSlidePointerMove(e);
   };
 
   const handleSlidePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!slideActiveRef.current || !slideRef.current) return;
+    if (!isPointerOwner(slidePointerRef.current, e.pointerId) || !slideRef.current) return;
     const rect = slideRef.current.getBoundingClientRect();
     const norm = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     const clampedNorm = Math.max(-1, Math.min(1, norm));
@@ -130,21 +147,22 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
     }
   };
 
-  const resetSlide = () => {
-    slideActiveRef.current = false;
+  const resetSlide = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isPointerOwner(slidePointerRef.current, e.pointerId)) return;
+    slidePointerRef.current = null;
     setSlidePercent(50);
     onAnalogSteer(0);
   };
 
   const handleSwipeZoneDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!visible || telemetry.mode !== 'PLAYING') return;
-    swipeActiveRef.current = true;
+    if (!visible || telemetry.mode !== 'PLAYING' || swipePointerRef.current !== null) return;
+    swipePointerRef.current = claimPointer(swipePointerRef.current, e.pointerId);
     swipeOriginRef.current = { x: e.clientX, y: e.clientY };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
 
   const handleSwipeZoneMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!swipeActiveRef.current || telemetry.mode !== 'PLAYING') return;
+    if (!isPointerOwner(swipePointerRef.current, e.pointerId) || telemetry.mode !== 'PLAYING') return;
     const dx = e.clientX - swipeOriginRef.current.x;
     const dy = swipeOriginRef.current.y - e.clientY;
     const steer = Math.max(-1, Math.min(1, dx / 75)) * profile.sensitivity;
@@ -155,10 +173,26 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
     }
   };
 
-  const resetSwipeZone = () => {
-    if (!swipeActiveRef.current) return;
-    swipeActiveRef.current = false;
+  const resetSwipeZone = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isPointerOwner(swipePointerRef.current, e.pointerId)) return;
+    swipePointerRef.current = null;
     onAnalogSteer(0);
+  };
+
+  const handleNitroPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (nitroPointerRef.current !== null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    nitroPointerRef.current = claimPointer(nitroPointerRef.current, e.pointerId);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (profile.nitroToggleMode) onNitroToggle();
+    else onNitroHold(true);
+  };
+
+  const releaseNitroPointer = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!isPointerOwner(nitroPointerRef.current, e.pointerId)) return;
+    nitroPointerRef.current = null;
+    if (!profile.nitroToggleMode) onNitroHold(false);
   };
 
   return (
@@ -297,6 +331,17 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
               <span className="truncate">
                 S0{telemetry.sectorIndex} · {telemetry.activeBiomeName}
               </span>
+              {showFps && (
+                <span className={`font-bold tabular-nums whitespace-nowrap ${
+                  telemetry.fps >= 45 ? 'text-emerald-300' : telemetry.fps >= 30 ? 'text-amber-300' : 'text-rose-300'
+                }`}>
+                  {telemetry.fps} FPS · P95 {Math.round(telemetry.frameP95Ms)}ms
+                  <span className="hidden sm:inline"> · P99 {Math.round(telemetry.frameP99Ms)}ms</span>
+                </span>
+              )}
+              {telemetry.threatLevel > 1 && (
+                <span className="text-amber-300 font-bold whitespace-nowrap">THREAT {telemetry.threatLevel}</span>
+              )}
               <span className="sm:hidden text-emerald-300 font-bold flex items-center gap-0.5 shrink-0">
                 <Shield className="w-3 h-3" />
                 {telemetry.gameMode === 'ZEN' ? 'ZEN' : `x${telemetry.shieldCharges}`}
@@ -321,6 +366,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
           onPointerMove={handleSwipeZoneMove}
           onPointerUp={resetSwipeZone}
           onPointerCancel={resetSwipeZone}
+          onLostPointerCapture={resetSwipeZone}
           className={`flex-1 touch-none ${
             visible && telemetry.mode === 'PLAYING' ? 'pointer-events-auto' : 'pointer-events-none'
           }`}
@@ -333,7 +379,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             <div className="hud-glass px-2.5 py-1.5 rounded-xl flex-1 min-w-0">
               <div className="flex items-center justify-between text-[9px] font-orbitron mb-1">
                 <span className="font-bold text-cyan-300 flex items-center gap-1">
-                  <Flame className="w-3 h-3 text-amber-400" /> NITRO
+                  <Flame className="w-3 h-3 text-amber-400" /> NITRO {Math.floor(telemetry.nitro)}/{telemetry.maxNitro}
                 </span>
                 <span className="text-purple-300 font-bold truncate ml-2">
                   {abilitySpec.name} · {abilityStatusText}
@@ -366,13 +412,15 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                 {profile.controlScheme === 'JOYSTICK' && (
                   <div
                     ref={joyRef}
+                    data-testid="flight-joystick"
                     onPointerDown={handleJoyPointerDown}
                     onPointerMove={handleJoyPointerMove}
                     onPointerUp={resetJoy}
                     onPointerCancel={resetJoy}
-                    className="relative w-32 h-32 sm:w-36 sm:h-36 flex items-center justify-center touch-none cursor-grab active:cursor-grabbing"
+                    onLostPointerCapture={resetJoy}
+                    className="relative w-[clamp(84px,26vw,128px)] h-[clamp(84px,26vw,128px)] sm:w-36 sm:h-36 flex items-center justify-center touch-none cursor-grab active:cursor-grabbing"
                   >
-                    <div className="joystick-base w-28 h-28 sm:w-32 sm:h-32 rounded-full flex items-center justify-center relative">
+                    <div className="joystick-base w-[86%] h-[86%] sm:w-32 sm:h-32 rounded-full flex items-center justify-center relative">
                       <div className="absolute inset-2 rounded-full border border-dashed border-cyan-400/25 pointer-events-none" />
                       <span className="absolute top-1.5 text-[8px] font-orbitron text-cyan-300/70 tracking-widest pointer-events-none">
                         ▲ JUMP
@@ -402,6 +450,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                     onPointerMove={handleSlidePointerMove}
                     onPointerUp={resetSlide}
                     onPointerCancel={resetSlide}
+                    onLostPointerCapture={resetSlide}
                     className="w-40 sm:w-52 h-24 rounded-2xl hud-glass border border-cyan-400/45 flex flex-col items-center justify-center relative overflow-hidden touch-none cursor-ew-resize px-2"
                   >
                     <div className="text-[9px] font-orbitron text-cyan-300 tracking-wider uppercase pointer-events-none flex items-center gap-1">
@@ -453,7 +502,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                     e.stopPropagation();
                     onTriggerAbility();
                   }}
-                  className="arcade-touch-btn relative w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 border-purple-400/70 flex flex-col items-center justify-center text-purple-200 cursor-pointer"
+                  className="arcade-touch-btn relative w-[clamp(42px,13vw,56px)] h-[clamp(42px,13vw,56px)] sm:w-16 sm:h-16 rounded-full border-2 border-purple-400/70 flex flex-col items-center justify-center text-purple-200 cursor-pointer"
                 >
                   <svg
                     className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none"
@@ -484,7 +533,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                     e.stopPropagation();
                     onJump();
                   }}
-                  className="arcade-touch-btn w-16 h-16 sm:w-18 sm:h-18 rounded-full border-2 border-cyan-400/80 flex flex-col items-center justify-center text-cyan-200 cursor-pointer"
+                  className="arcade-touch-btn w-[clamp(46px,15vw,64px)] h-[clamp(46px,15vw,64px)] sm:w-18 sm:h-18 rounded-full border-2 border-cyan-400/80 flex flex-col items-center justify-center text-cyan-200 cursor-pointer"
                 >
                   <ChevronsUp className="w-5 h-5 sm:w-6 sm:h-6 text-cyan-300" />
                   <span className="font-orbitron text-[9px] font-black tracking-wider mt-0.5">
@@ -494,25 +543,13 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
                 <button
                   type="button"
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (profile.nitroToggleMode) {
-                      onNitroToggle();
-                    } else {
-                      onNitroHold(true);
-                    }
-                  }}
-                  onPointerUp={() => {
-                    if (!profile.nitroToggleMode) onNitroHold(false);
-                  }}
-                  onPointerCancel={() => {
-                    if (!profile.nitroToggleMode) onNitroHold(false);
-                  }}
-                  onPointerLeave={() => {
-                    if (!profile.nitroToggleMode) onNitroHold(false);
-                  }}
-                  className={`arcade-touch-btn relative w-20 h-20 sm:w-22 sm:h-22 rounded-full border-2 flex flex-col items-center justify-center text-amber-200 cursor-pointer ${
+                  aria-label="Nitro Boost"
+                  data-testid="flight-nitro"
+                  onPointerDown={handleNitroPointerDown}
+                  onPointerUp={releaseNitroPointer}
+                  onPointerCancel={releaseNitroPointer}
+                  onLostPointerCapture={releaseNitroPointer}
+                  className={`arcade-touch-btn relative w-[clamp(52px,18vw,80px)] h-[clamp(52px,18vw,80px)] sm:w-22 sm:h-22 rounded-full border-2 flex flex-col items-center justify-center text-amber-200 cursor-pointer ${
                     telemetry.isNitroLatched || telemetry.isBoosting
                       ? 'touch-active border-cyan-300 shadow-[0_0_28px_rgba(0,243,255,0.6)]'
                       : 'border-amber-400/90 shadow-[0_0_25px_rgba(255,170,0,0.3)]'

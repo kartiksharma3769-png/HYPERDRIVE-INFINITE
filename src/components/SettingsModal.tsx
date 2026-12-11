@@ -1,5 +1,5 @@
 import React from 'react';
-import { Compass, Gamepad2, Hand, SlidersHorizontal, Smartphone, X } from 'lucide-react';
+import { Compass, Download, Gamepad2, Hand, SlidersHorizontal, Smartphone, Upload, X } from 'lucide-react';
 import type { ControlScheme, PlayerProfile } from '../types/game';
 
 interface SettingsModalProps {
@@ -8,11 +8,17 @@ interface SettingsModalProps {
   onClose: () => void;
   onSelectControlScheme: (scheme: ControlScheme) => void;
   onChangeSensitivity: (sens: number) => void;
+  onChangeMusicVolume: (volume: number) => void;
+  onChangeSfxVolume: (volume: number) => void;
   onToggleHaptics: () => void;
   onToggleNitroMode: () => void;
   onToggleTouchHud: () => void;
   onRequestGyroPermission: () => void;
   onSaveAndApply: () => void;
+  onExportSave: () => void;
+  onImportSave: (file: File) => void;
+  showQaReport: boolean;
+  onExportQaReport: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -21,11 +27,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   onSelectControlScheme,
   onChangeSensitivity,
+  onChangeMusicVolume,
+  onChangeSfxVolume,
   onToggleHaptics,
   onToggleNitroMode,
   onToggleTouchHud,
   onRequestGyroPermission,
   onSaveAndApply,
+  onExportSave,
+  onImportSave,
+  showQaReport,
+  onExportQaReport,
 }) => {
   if (!open) return null;
 
@@ -38,7 +50,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 modal-backdrop">
-      <div className="hud-glass w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl p-5 pb-safe border-t sm:border border-cyan-400/50 space-y-4 max-h-[90vh] overflow-y-auto custom-scroll sheet-enter">
+      <div role="dialog" aria-modal="true" aria-labelledby="hyperdrive-settings-title" className="hud-glass w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl p-5 pb-safe border-t sm:border border-cyan-400/50 space-y-4 max-h-[90vh] overflow-y-auto custom-scroll sheet-enter">
         <div className="w-10 h-1 bg-slate-600/80 rounded-full mx-auto sm:hidden" />
 
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
@@ -47,7 +59,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <SlidersHorizontal className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-orbitron text-base font-black text-white neon-text-cyan">
+              <h3 id="hyperdrive-settings-title" className="font-orbitron text-base font-black text-white neon-text-cyan">
                 MOBILE &amp; FLIGHT SETTINGS
               </h3>
               <p className="text-[11px] text-slate-400">
@@ -60,6 +72,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close Settings"
+            autoFocus
             className="w-11 h-11 rounded-xl bg-slate-900 border border-slate-700 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -75,6 +88,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <button
               type="button"
               onClick={() => onSelectControlScheme('JOYSTICK')}
+              aria-pressed={profile.controlScheme === 'JOYSTICK'}
               className={`min-h-[82px] p-2.5 rounded-2xl border text-left transition cursor-pointer ${
                 profile.controlScheme === 'JOYSTICK'
                   ? 'border-cyan-400 bg-cyan-500/20'
@@ -91,6 +105,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <button
               type="button"
               onClick={() => onSelectControlScheme('SLIDE')}
+              aria-pressed={profile.controlScheme === 'SLIDE'}
               className={`min-h-[82px] p-2.5 rounded-2xl border text-left transition cursor-pointer ${
                 profile.controlScheme === 'SLIDE'
                   ? 'border-cyan-400 bg-cyan-500/20'
@@ -107,6 +122,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <button
               type="button"
               onClick={() => onSelectControlScheme('GYRO')}
+              aria-pressed={profile.controlScheme === 'GYRO'}
               className={`min-h-[82px] p-2.5 rounded-2xl border text-left transition cursor-pointer ${
                 profile.controlScheme === 'GYRO'
                   ? 'border-cyan-400 bg-cyan-500/20'
@@ -151,11 +167,30 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           />
         </div>
 
+        <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 space-y-3">
+          <div className="font-orbitron text-[11px] font-bold text-cyan-200">AUDIO MIXER</div>
+          <label htmlFor="music-volume" className="flex justify-between text-xs text-slate-300">
+            <span>Music</span><span>{Math.round(profile.musicVolume * 100)}%</span>
+          </label>
+          <input id="music-volume" type="range" min={0} max={100}
+            value={Math.round(profile.musicVolume * 100)}
+            onChange={event => onChangeMusicVolume(Number(event.target.value) / 100)}
+            className="w-full accent-cyan-400 cursor-pointer" />
+          <label htmlFor="sfx-volume" className="flex justify-between text-xs text-slate-300">
+            <span>Effects &amp; Engine</span><span>{Math.round(profile.sfxVolume * 100)}%</span>
+          </label>
+          <input id="sfx-volume" type="range" min={0} max={100}
+            value={Math.round(profile.sfxVolume * 100)}
+            onChange={event => onChangeSfxVolume(Number(event.target.value) / 100)}
+            className="w-full accent-amber-400 cursor-pointer" />
+        </div>
+
         {/* 3. Mobile Toggles */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={onToggleHaptics}
+            aria-pressed={profile.haptics}
             className="min-h-[58px] p-3 rounded-2xl bg-slate-900/80 border border-slate-700 flex items-center justify-between text-left active:scale-[0.99] transition cursor-pointer"
           >
             <div>
@@ -176,6 +211,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <button
             type="button"
             onClick={onToggleNitroMode}
+            aria-pressed={profile.nitroToggleMode}
             className="min-h-[58px] p-3 rounded-2xl bg-slate-900/80 border border-slate-700 flex items-center justify-between text-left active:scale-[0.99] transition cursor-pointer"
           >
             <div>
@@ -196,6 +232,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <button
             type="button"
             onClick={onToggleTouchHud}
+            aria-pressed={profile.showTouchHud}
             className="min-h-[58px] p-3 rounded-2xl bg-slate-900/80 border border-slate-700 flex items-center justify-between text-left sm:col-span-2 active:scale-[0.99] transition cursor-pointer"
           >
             <div>
@@ -217,6 +254,42 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </span>
           </button>
         </div>
+
+        <div className="rounded-2xl border border-cyan-400/40 bg-slate-950/70 p-3 space-y-2">
+          <div className="font-orbitron text-xs font-bold text-cyan-200">LOCAL SAVE BACKUP</div>
+          <p className="text-[11px] text-slate-400">Manual device transfer. Not online cloud sync.</p>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={onExportSave}
+              className="min-h-[44px] rounded-xl bg-cyan-500/15 border border-cyan-400/50 text-cyan-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer">
+              <Download className="w-4 h-4" /> EXPORT
+            </button>
+            <label htmlFor="hyperdrive-import-backup"
+              className="min-h-[44px] rounded-xl bg-amber-500/15 border border-amber-400/50 text-amber-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer">
+              <Upload className="w-4 h-4" /> IMPORT
+            </label>
+            <input id="hyperdrive-import-backup" type="file" accept=".json,application/json"
+              aria-label="Import local save backup" className="sr-only"
+              onChange={(event) => {
+                const chosen = event.currentTarget.files?.[0];
+                event.currentTarget.value = '';
+                if (chosen) onImportSave(chosen);
+              }} />
+          </div>
+        </div>
+
+        {showQaReport && (
+          <div className="rounded-2xl border border-emerald-400/35 bg-slate-950/80 p-3 space-y-2">
+            <div className="font-orbitron text-xs font-bold text-emerald-300">DEVICE PERFORMANCE QA</div>
+            <p className="text-[11px] text-slate-400">
+              Save a local FPS / frame-time / GPU counter report after extended play.
+              No automatic uploads. Thermal and battery checks remain manual.
+            </p>
+            <button type="button" onClick={onExportQaReport}
+              className="min-h-[44px] w-full rounded-xl border border-emerald-400/50 bg-emerald-500/15 text-emerald-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer">
+              <Download className="w-4 h-4" /> EXPORT QA REPORT
+            </button>
+          </div>
+        )}
 
         <button
           type="button"
