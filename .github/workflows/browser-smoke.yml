@@ -41,6 +41,6 @@ jobs:
         if: always()
         with:
           name: browser-smoke-screenshot
-          path: artifacts/mobile-smoke.png
+          path: artifacts/*.png
           if-no-files-found: ignore
           retention-days: 7
