@@ -12,3 +12,5 @@ GitHub Actions also runs a PostgreSQL 16 service, applies migrations and checks 
 
 ## Server-owned virtual currency (new foundation)
 The `GET /v1/me/wallet`, `POST /v1/me/wallet/claim-starter` and `POST /v1/me/wallet/claim-daily` routes use authenticated account identity and PostgreSQL atomic unique ledger keys; they never accept a client-supplied reward amount. Starter credit is ₡2,500 once per account; daily credit is ₡1,500 once per server UTC day. These are **not connected to the local game's credits**, and purchases/unlocks and anti-cheat score awards remain to be implemented. Production IP/account limits and identity abuse mitigation require real infrastructure.
+
+**Deletion semantics:** `DELETE /v1/me/save` deletes only cloud preferences (not wallet credits). `DELETE /v1/me/data` requires `X-Confirm-Delete: DELETE_MY_GAME_DATA` and removes all game data owned by this API (preferences, wallet and grant ledger) in a transaction. Neither endpoint deletes the user's identity at the external OIDC provider; that must be handled independently in a complete account-deletion flow.

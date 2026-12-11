@@ -85,6 +85,13 @@ export function createApi({ store, authenticate, allowedOrigins = [] }) {
     try {await store.delete(res.locals.userId);res.status(204).end();}
     catch(error){next(error);}
   });
+  app.delete('/v1/me/data',async(req,res,next)=>{
+    if(req.headers['x-confirm-delete']!=='DELETE_MY_GAME_DATA') {
+      return res.status(400).json(errorBody('confirmation_required'));
+    }
+    try {await store.deleteAllGameData(res.locals.userId);res.status(204).end();}
+    catch(error){next(error);}
+  });
   app.use((error,_req,res,_next)=>{
     if(error?.type==='entity.too.large') return res.status(413).json(errorBody('payload_too_large'));
     if(error instanceof SyntaxError && error.status === 400) return res.status(400).json(errorBody('invalid_json'));

@@ -30,12 +30,15 @@ test('PostgreSQL enforces isolated revisioned cloud preferences and request repl
       assert.equal((await store.claimFixedGrant(alice,'daily')).grant,0);
       assert.equal((await store.readWallet(alice)).balance,4000);
       await store.delete(alice);
-      assert.equal((await store.readWallet(alice)).balance,0);
       assert.equal((await store.read(alice)).revision,0);
+      assert.equal((await store.readWallet(alice)).balance,4000,
+        'Deleting preference sync must not silently erase earned wallet credits');
+      await store.deleteAllGameData(alice);
+      assert.equal((await store.readWallet(alice)).balance,0);
       assert.equal((await store.read(bob)).revision,0);
     } finally {
-      await store.delete(alice).catch(()=>{});
-      await store.delete(bob).catch(()=>{});
+      await store.deleteAllGameData(alice).catch(()=>{});
+      await store.deleteAllGameData(bob).catch(()=>{});
       await store.close();
     }
   });

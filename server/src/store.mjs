@@ -103,14 +103,24 @@ export function createPgStore(connectionString) {
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
-        await client.query('DELETE FROM wallet_ledger WHERE user_id=$1',[userId]);
-        await client.query('DELETE FROM wallet_balances WHERE user_id=$1',[userId]);
         await client.query('DELETE FROM cloud_save_idempotency WHERE user_id=$1',[userId]);
         await client.query('DELETE FROM cloud_saves WHERE user_id=$1',[userId]);
         await client.query('COMMIT');
       } catch (error) {
         await client.query('ROLLBACK').catch(()=>{}); throw error;
       } finally {client.release();}
+    },
+    async deleteAllGameData(userId) {
+      const client=await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query('DELETE FROM wallet_ledger WHERE user_id=$1',[userId]);
+        await client.query('DELETE FROM wallet_balances WHERE user_id=$1',[userId]);
+        await client.query('DELETE FROM cloud_save_idempotency WHERE user_id=$1',[userId]);
+        await client.query('DELETE FROM cloud_saves WHERE user_id=$1',[userId]);
+        await client.query('COMMIT');
+      }catch(error){await client.query('ROLLBACK').catch(()=>{});throw error;}
+      finally{client.release();}
     },
     close: () => pool.end(),
   };

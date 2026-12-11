@@ -28,7 +28,8 @@ function memoryStore() {
       balances.set(id,(balances.get(id)||0)+amount);
       return {claimed:true,grant:amount,balance:balances.get(id)};
     },
-    delete:async id=>{data.delete(id);balances.delete(id);for(const key of keys.keys())if(key.startsWith(id+':'))keys.delete(key);}
+    delete:async id=>{data.delete(id);for(const key of keys.keys())if(key.startsWith(id+':'))keys.delete(key);},
+    deleteAllGameData:async id=>{data.delete(id);balances.delete(id);for(const key of keys.keys())if(key.startsWith(id+':'))keys.delete(key);},
   };
 }
 const headers=(token,more={})=>({'Authorization':'Bearer '+token,...more});
