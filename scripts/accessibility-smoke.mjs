@@ -11,7 +11,7 @@ try {
   await settings.waitFor();
   const settingsFocus=await page.evaluate(()=>document.activeElement?.getAttribute('aria-label'));
   if(settingsFocus!=='Close Settings')throw Error('Settings did not focus close control');
-  const selected=await settings.getByRole('button',{name:/JOYSTICK/i}).getAttribute('aria-pressed');
+  const selected=await settings.getByRole('button',{name:/^JOYSTICK Thumbstick/i}).getAttribute('aria-pressed');
   if(selected!=='true')throw Error('Active control scheme not announced');
   await page.keyboard.press('Escape');
   await settings.waitFor({state:'hidden'});
