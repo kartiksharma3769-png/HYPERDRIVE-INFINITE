@@ -39,6 +39,8 @@ import {
   STARTER_GRANT_CREDITS,
 } from './utils/rewards';
 import { loadProfile, saveProfile, triggerHaptic } from './utils/storage';
+import { advanceTutorialProgress, type TutorialAction } from './utils/tutorial';
+import { TutorialOverlay } from './components/TutorialOverlay';
 
 const INITIAL_TELEMETRY: HudTelemetry = {
   mode: 'MENU',
@@ -78,6 +80,8 @@ export default function App() {
 
   const [profile, setProfile] = useState<PlayerProfile>(() => loadProfile());
   const profileRef = useRef<PlayerProfile>(profile);
+  const [tutorialStep, setTutorialStep] = useState(0);
+  const tutorialStepRef = useRef(0);
 
   const [telemetry, setTelemetry] = useState<HudTelemetry>(INITIAL_TELEMETRY);
   const [lobbyTab, setLobbyTab] = useState<LobbyTab>('LOBBY');
@@ -128,6 +132,29 @@ export default function App() {
     },
     [],
   );
+
+  const advanceTutorial = useCallback((action: TutorialAction) => {
+    if (profileRef.current.tutorialCompleted) return;
+    const next = advanceTutorialProgress(tutorialStepRef.current, action);
+    if (next === tutorialStepRef.current) return;
+    tutorialStepRef.current = next;
+    setTutorialStep(next);
+    if (next === 4) {
+      const completed = { ...profileRef.current, tutorialCompleted: true };
+      profileRef.current = completed;
+      setProfile(completed);
+      saveProfile(completed);
+      engineRef.current?.updateProfile(completed);
+      showToast('FLIGHT TRAINING COMPLETE!');
+    }
+  }, [showToast]);
+
+  const handleSkipTutorial = () => {
+    tutorialStepRef.current = 4;
+    setTutorialStep(4);
+    commitProfile((prev) => ({ ...prev, tutorialCompleted: true }));
+    showToast('FLIGHT TRAINING SKIPPED');
+  };
 
   // Mount Three.js Engine & Web Audio Synthesizer once
   useEffect(() => {
@@ -215,16 +242,29 @@ export default function App() {
       const engine = engineRef.current;
       if (!engine) return;
 
-      if (code === 'ArrowLeft' || code === 'KeyA') engine.setKey('left', true);
-      if (code === 'ArrowRight' || code === 'KeyD') engine.setKey('right', true);
+      if (code === 'ArrowLeft' || code === 'KeyA') {
+        engine.setKey('left', true);
+        if (telemetry.mode === 'PLAYING') advanceTutorial('steer');
+      }
+      if (code === 'ArrowRight' || code === 'KeyD') {
+        engine.setKey('right', true);
+        if (telemetry.mode === 'PLAYING') advanceTutorial('steer');
+      }
       if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') {
         if (telemetry.mode === 'PLAYING') {
           e.preventDefault();
           engine.triggerJump();
+          advanceTutorial('jump');
         }
       }
-      if (code === 'ShiftLeft' || code === 'ShiftRight') engine.setKey('nitro', true);
-      if (code === 'KeyE') engine.triggerAbility();
+      if (code === 'ShiftLeft' || code === 'ShiftRight') {
+        engine.setKey('nitro', true);
+        if (telemetry.mode === 'PLAYING') advanceTutorial('nitro');
+      }
+      if (code === 'KeyE') {
+        engine.triggerAbility();
+        if (telemetry.mode === 'PLAYING') advanceTutorial('ability');
+      }
       if (code === 'KeyC') engine.cycleCamera();
       if (code === 'Escape' || code === 'KeyP') {
         if (settingsOpen) {
@@ -254,7 +294,7 @@ export default function App() {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [playStoreOpen, settingsOpen, telemetry.mode]);
+  }, [advanceTutorial, playStoreOpen, settingsOpen, telemetry.mode]);
 
   // Device Orientation Gyroscope Handler
   useEffect(() => {
@@ -262,10 +302,11 @@ export default function App() {
       if (profileRef.current.controlScheme !== 'GYRO') return;
       const rawAngle = window.innerWidth > window.innerHeight ? e.beta || 0 : e.gamma || 0;
       engineRef.current?.setGyroInput(rawAngle);
+      if (Math.abs(rawAngle) > 10) advanceTutorial('steer');
     };
     window.addEventListener('deviceorientation', onDeviceOrientation);
     return () => window.removeEventListener('deviceorientation', onDeviceOrientation);
-  }, []);
+  }, [advanceTutorial]);
 
   // 360° Turntable Drag Listeners on Canvas
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -696,11 +737,32 @@ export default function App() {
         }}
         onToggleMute={handleToggleMute}
         onPause={() => engineRef.current?.pauseGame()}
-        onJump={() => engineRef.current?.triggerJump()}
-        onTriggerAbility={() => engineRef.current?.triggerAbility()}
-        onAnalogSteer={(val) => engineRef.current?.setAnalogSteer(val)}
-        onNitroHold={(active) => engineRef.current?.setKey('nitro', active)}
-        onNitroToggle={() => engineRef.current?.toggleNitroLatch()}
+        onJump={() => {
+          engineRef.current?.triggerJump();
+          if (telemetry.mode === 'PLAYING') advanceTutorial('jump');
+        }}
+        onTriggerAbility={() => {
+          engineRef.current?.triggerAbility();
+          if (telemetry.mode === 'PLAYING') advanceTutorial('ability');
+        }}
+        onAnalogSteer={(val) => {
+          engineRef.current?.setAnalogSteer(val);
+          if (telemetry.mode === 'PLAYING' && Math.abs(val) > 0.35) advanceTutorial('steer');
+        }}
+        onNitroHold={(active) => {
+          engineRef.current?.setKey('nitro', active);
+          if (active && telemetry.mode === 'PLAYING') advanceTutorial('nitro');
+        }}
+        onNitroToggle={() => {
+          engineRef.current?.toggleNitroLatch();
+          if (telemetry.mode === 'PLAYING') advanceTutorial('nitro');
+        }}
+      />
+
+      <TutorialOverlay
+        visible={telemetry.mode === 'PLAYING' && !profile.tutorialCompleted}
+        step={tutorialStep}
+        onSkip={handleSkipTutorial}
       />
 
       {/* Persistent Mobile Game Lobby Shell (LOBBY | GARAGE | MISSIONS | SUPPLY) */}

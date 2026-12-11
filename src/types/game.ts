@@ -101,6 +101,7 @@ export interface PlayerProfile {
   claimedAchievements: string[];
   lastDailyClaim: number;
   starterGrantClaimed: boolean;
+  tutorialCompleted: boolean;
 }
 
 export interface AchievementSpec {

@@ -33,6 +33,7 @@ export function createDefaultProfile(): PlayerProfile {
     claimedAchievements: [],
     lastDailyClaim: 0,
     starterGrantClaimed: false,
+    tutorialCompleted: false,
   };
 }
 
@@ -55,6 +56,7 @@ export function loadProfile(): PlayerProfile {
     }
     // Preserve legacy save progress while adding the one-time grant flag.
     merged.starterGrantClaimed = parsed.starterGrantClaimed === true;
+    merged.tutorialCompleted = parsed.tutorialCompleted === true;
     if (typeof merged.sensitivity !== 'number' || Number.isNaN(merged.sensitivity)) {
       merged.sensitivity = 1.0;
     }
