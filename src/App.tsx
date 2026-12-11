@@ -483,7 +483,7 @@ export default function App() {
 
   const handleReturnToLobby = () => {
     if (telemetry.mode === 'PLAYING' || telemetry.mode === 'PAUSED') {
-      const earned = engineRef.current?.getCurrentRunCredits() || 0;
+      const earned = engineRef.current?.takeRunCreditsOnExit() || 0;
       if (earned > 0) {
         commitProfile((prev) => ({
           ...prev,

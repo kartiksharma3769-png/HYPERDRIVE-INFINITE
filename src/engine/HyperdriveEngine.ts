@@ -34,6 +34,7 @@ import { getTiltSteering } from './gyroMath';
 import { acceptsFlightInput, clampAnalogSteer } from './inputGuard';
 import { getSectorMechanics } from './sectorMechanics';
 import { getSectorPropPose } from './sectorVisuals';
+import { consumeFlightCredits } from './runSettlement';
 import { applyAtmosphereQuality, buildSectorAtmosphere } from './sectorAtmosphere';
 import { createSeededRandom, generateLocalRunSeed, getDevRunSeed } from './seededRandom';
 import { disposeSceneResources } from './sceneDisposal';
@@ -1249,6 +1250,9 @@ export class HyperdriveEngine {
   }
 
   private endGame(reasonText: string): void {
+    // Multiple overlapping obstacles may call endGame in one animation frame.
+    // Only the first transition may settle the run rewards.
+    if (this.mode !== 'PLAYING') return;
     this.flushDistanceContract();
     this.mode = 'GAMEOVER';
     this.endReason = reasonText;
@@ -1664,6 +1668,12 @@ export class HyperdriveEngine {
 
   getCurrentRunCredits(): number {
     return Math.floor(this.runCredits);
+  }
+
+  takeRunCreditsOnExit(): number {
+    const result = consumeFlightCredits(this.mode, this.runCredits);
+    this.runCredits = result.remaining;
+    return result.payout;
   }
 
   dispose(): void {

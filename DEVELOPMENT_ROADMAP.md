@@ -6,6 +6,8 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 
 ## Delivered code changes
 
+- **Run payout idempotency:** On early lobby exit, run credits are consumed before applying the wallet update; duplicate taps cannot re-grant the same credits. Game-over settlement now rejects repeated collision-completion callbacks.
+
 - **Installable mobile web foundation:** Portrait web manifest, placeholder original vector icon and production-scoped offline app-shell service worker (API/data never cached). Store-ready raster artwork and actual device installation checks remain pending.
 
 - **Sector-aware original audio:** Five synthesized sector-specific pitch signatures, warp arrival SFX and in-game transition feedback on resolved biome change. No unlicensed music assets.
