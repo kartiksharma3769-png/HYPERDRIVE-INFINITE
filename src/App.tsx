@@ -724,11 +724,7 @@ export default function App() {
 
       {/* In-Game Mobile Flight HUD Overlay */}
       <HudOverlay
-        visible={
-          telemetry.mode === 'PLAYING' ||
-          telemetry.mode === 'PAUSED' ||
-          telemetry.mode === 'GAMEOVER'
-        }
+        visible={telemetry.mode === 'PLAYING'}
         telemetry={telemetry}
         profile={profile}
         muted={muted}
