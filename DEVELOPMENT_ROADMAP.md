@@ -6,6 +6,8 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 
 ## Delivered code changes
 
+- **Release safety automation:** Production build checks manifest/icon integrity and PWA offline reload in headless Chromium after service-worker cache warmup. Native signing, store approval and physical-device release verification remain external.
+
 - **Run payout idempotency:** On early lobby exit, run credits are consumed before applying the wallet update; duplicate taps cannot re-grant the same credits. Game-over settlement now rejects repeated collision-completion callbacks.
 
 - **Installable mobile web foundation:** Portrait web manifest, placeholder original vector icon and production-scoped offline app-shell service worker (API/data never cached). Store-ready raster artwork and actual device installation checks remain pending.

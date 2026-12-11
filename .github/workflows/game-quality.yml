@@ -33,3 +33,5 @@ jobs:
         run: bun run test
       - name: Production build
         run: bun run build
+      - name: Validate release web assets
+        run: node scripts/release-sanity.mjs
