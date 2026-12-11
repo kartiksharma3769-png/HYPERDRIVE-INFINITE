@@ -29,6 +29,7 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 - **Immediate touch response:** Joystick and slide start steering on pointer down; joystick swipe-up jump uses an edge-triggered latch rather than continuous repetition.
 - **Browser pointer QA:** Portrait Chromium now exercises joystick steering, nitro hold/release, window blur pause and resume input resets; physical multi-finger testing still required.
 - **Gyro stabilization:** Missing sensors ignored; 2.5° dead-zone, bounded sensitivity and automatic gyro recenter after pause/resume. Synthetic browser orientation regressions added; hardware permission and sensor testing remains open.
+- **Real browser QA export:** `?debugFps=1` now captures bounded local 5-second FPS/p95/p99/GPU samples; Settings exports JSON. Physical device performance data still requires someone to play on hardware.
 - **30-minute soak option:** Manual workflow_dispatch accepts 1,800 seconds for natural browser flight, with existing GPU, JS heap, frame-pacing, warp and restart reports. Not equivalent to a physical device.
 - **Mobile input correctness:** Pointer ownership for steering controls and captured nitro pointer; input reset on pause/restart/background tab/renderer context loss. Requires real touchscreen verification.
 - **Mobile layout:** Compact joystick and action-button sizing for narrow portrait viewports.

@@ -42,6 +42,7 @@ import {
 } from './utils/rewards';
 import { createDefaultProfile, loadProfile, saveProfile, triggerHaptic } from './utils/storage';
 import { decodeProfileBackup, encodeProfileBackup, MAX_BACKUP_BYTES } from './utils/profileBackup';
+import { DeviceQaRecorder } from './utils/deviceQaRecorder';
 import { advanceTutorialProgress, type TutorialAction } from './utils/tutorial';
 import { TutorialOverlay } from './components/TutorialOverlay';
 
@@ -83,6 +84,7 @@ export default function App() {
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<HyperdriveEngine | null>(null);
   const soundRef = useRef<CyberSoundEngine | null>(null);
+  const deviceQaRecorderRef = useRef(new DeviceQaRecorder());
 
   const [profile, setProfile] = useState<PlayerProfile>(() => loadProfile());
   const profileRef = useRef<PlayerProfile>(profile);
@@ -280,6 +282,16 @@ export default function App() {
     };
   }, [commitProfile, pushCallout]);
 
+  // Opt-in QA mode samples actual in-browser frame pacing; no telemetry upload.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('debugFps') !== '1') return;
+    const timer = window.setInterval(() => {
+      const engine = engineRef.current;
+      if (engine) deviceQaRecorderRef.current.record(engine.getDiagnostics(), performance.now() / 1000);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   // Apply saved volume levels even when audio has not yet been unlocked.
   useEffect(() => {
     soundRef.current?.setMix(profile.musicVolume, profile.sfxVolume);
@@ -413,6 +425,25 @@ export default function App() {
     sound.init();
     const isNowMuted = sound.toggleMute();
     setMuted(isNowMuted);
+  };
+
+  const handleExportQaReport = () => {
+    const recorder = deviceQaRecorderRef.current;
+    if (recorder.count === 0) {
+      showToast('NO FLIGHT SAMPLES YET — PLAY FOR AT LEAST 5 SECONDS');
+      return;
+    }
+    const blob = new Blob([JSON.stringify(recorder.report(), null, 2)],
+      { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'hyperdrive-device-qa-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+    showToast('LOCAL DEVICE QA REPORT EXPORTED');
   };
 
   const handleExportSave = () => {
@@ -936,6 +967,8 @@ export default function App() {
         onChangeSfxVolume={handleSfxVolume}
         onExportSave={handleExportSave}
         onImportSave={handleImportSave}
+        showQaReport={new URLSearchParams(window.location.search).get('debugFps') === '1'}
+        onExportQaReport={handleExportQaReport}
         onSaveAndApply={() => {
           setSettingsOpen(false);
           showToast('MOBILE FLIGHT CONFIG SAVED');

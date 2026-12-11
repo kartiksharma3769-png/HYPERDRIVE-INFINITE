@@ -17,6 +17,8 @@ interface SettingsModalProps {
   onSaveAndApply: () => void;
   onExportSave: () => void;
   onImportSave: (file: File) => void;
+  showQaReport: boolean;
+  onExportQaReport: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -34,6 +36,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onSaveAndApply,
   onExportSave,
   onImportSave,
+  showQaReport,
+  onExportQaReport,
 }) => {
   if (!open) return null;
 
@@ -265,6 +269,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               }} />
           </div>
         </div>
+
+        {showQaReport && (
+          <div className="rounded-2xl border border-emerald-400/35 bg-slate-950/80 p-3 space-y-2">
+            <div className="font-orbitron text-xs font-bold text-emerald-300">DEVICE PERFORMANCE QA</div>
+            <p className="text-[11px] text-slate-400">
+              Save a local FPS / frame-time / GPU counter report after extended play.
+              No automatic uploads. Thermal and battery checks remain manual.
+            </p>
+            <button type="button" onClick={onExportQaReport}
+              className="min-h-[44px] w-full rounded-xl border border-emerald-400/50 bg-emerald-500/15 text-emerald-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer">
+              <Download className="w-4 h-4" /> EXPORT QA REPORT
+            </button>
+          </div>
+        )}
 
         <button
           type="button"

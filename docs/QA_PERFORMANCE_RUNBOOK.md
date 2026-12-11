@@ -31,3 +31,6 @@ In GitHub Actions open **Extended WebGL game soak** → **Run workflow**, select
 
 ## Gyroscope review
 Motion permission is user-gesture gated on supported iOS devices. With tilt mode selected, missing sensor data is ignored. Relative tilt gets a 2.5-degree dead zone and sensitivity cap; gyro recalibrates on resuming a paused game. A synthetic browser event test checks positive steering and neutral recalibration; device-specific rotation, permissions and sensor availability still require manual QA.
+
+## Export measured on-device frame-pacing report
+Open a phone browser's game URL with `?debugFps=1`. Play at least 30 minutes, then **Settings → Device Performance QA → Export QA Report**. The local JSON includes bounded 5-second FPS, p95/p99 frame interval, sector, quality and Three.js graphics resource counter samples. No network upload or account data. A 480-sample cap bounds memory (40 minutes at 5-second cadence); old samples are dropped afterward. Capture phone model, OS, thermals, battery and system RAM separately because browser APIs don't reliably expose them.
