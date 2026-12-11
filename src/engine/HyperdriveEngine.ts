@@ -32,6 +32,7 @@ import { sweptZoneProximity } from './collision';
 import { FrameTimeWindow } from './frameMetrics';
 import { acceptsFlightInput, clampAnalogSteer } from './inputGuard';
 import { getSectorMechanics } from './sectorMechanics';
+import { disposeSceneResources } from './sceneDisposal';
 import {
   applyLiveryColors,
   buildPlayerHoverJet,
@@ -1596,6 +1597,7 @@ export class HyperdriveEngine {
   }
 
   dispose(): void {
+    if (this.disposed) return;
     this.disposed = true;
     cancelAnimationFrame(this.frameId);
     clearTimeout(this.frameId);
@@ -1609,6 +1611,10 @@ export class HyperdriveEngine {
     this.clearWorldEntities();
     this.clearBiomeProps();
     disposeShipGeometries(this.shipMeshGroup);
+    // Covers static hangar, runway, arches, rails, shield, star geometry
+    // and materials. The scene contains no obstacle or ship mesh at this point.
+    disposeSceneResources(this.scene);
+    this.scene.clear();
 
     this.shipMaterials.hullPrimaryMat.dispose();
     this.shipMaterials.hullSecondaryMat.dispose();
@@ -1625,7 +1631,6 @@ export class HyperdriveEngine {
     this.particleGeo.dispose();
     for (const mat of this.particleMaterials.values()) mat.dispose();
     this.particleMaterials.clear();
-    this.starGeo.dispose();
 
     this.envRenderTarget?.dispose();
     this.composer?.dispose();
