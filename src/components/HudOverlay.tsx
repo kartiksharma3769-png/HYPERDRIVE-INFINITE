@@ -325,7 +325,8 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                 <span className={`font-bold tabular-nums whitespace-nowrap ${
                   telemetry.fps >= 45 ? 'text-emerald-300' : telemetry.fps >= 30 ? 'text-amber-300' : 'text-rose-300'
                 }`}>
-                  {telemetry.fps} FPS
+                  {telemetry.fps} FPS · P95 {Math.round(telemetry.frameP95Ms)}ms
+                  <span className="hidden sm:inline"> · P99 {Math.round(telemetry.frameP99Ms)}ms</span>
                 </span>
               )}
               {telemetry.threatLevel > 1 && (

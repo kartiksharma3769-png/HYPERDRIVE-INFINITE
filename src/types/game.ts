@@ -137,6 +137,9 @@ export interface HudTelemetry {
   runCredits: number;
   speedKmh: number;
   fps: number;
+  frameP95Ms: number;
+  frameP99Ms: number;
+  frameOver50MsPercent: number;
   combo: number;
   comboTimer: number;
   nitro: number;

@@ -208,6 +208,9 @@ export class HyperdriveEngine {
   private lastTime = performance.now();
   private sampledFps = 0;
   private readonly frameTimes = new FrameTimeWindow();
+  private frameHudSnapshot = this.frameTimes.snapshot();
+  private lastHudFrameTimeRefresh = 0;
+  private readonly debugFrameHud = new URLSearchParams(window.location.search).get('debugFps') === '1';
   private fpsFrames = 0;
   private fpsElapsed = 0;
   private lastTelemetryEmit = 0;
@@ -1200,6 +1203,12 @@ export class HyperdriveEngine {
 
   private emitTelemetry(_force = false): void {
     const { map, sectorIndex } = resolveActiveSector(this.profile.selectedMap, this.distance);
+    // Sorting the metrics ring every frame would distort a low-end mobile benchmark.
+    // Refresh this optional diagnostic display at most twice per second.
+    if (this.debugFrameHud && performance.now() - this.lastHudFrameTimeRefresh >= 500) {
+      this.frameHudSnapshot = this.frameTimes.snapshot();
+      this.lastHudFrameTimeRefresh = performance.now();
+    }
     this.callbacks.onTelemetry({
       mode: this.mode,
       gameMode: this.gameMode,
@@ -1210,6 +1219,9 @@ export class HyperdriveEngine {
       runCredits: Math.floor(this.runCredits),
       speedKmh: Math.floor(this.speed * 7.8),
       fps: this.sampledFps,
+      frameP95Ms: this.frameHudSnapshot.p95Ms,
+      frameP99Ms: this.frameHudSnapshot.p99Ms,
+      frameOver50MsPercent: this.frameHudSnapshot.over50MsPercent,
       combo: this.combo,
       comboTimer: this.comboTimer,
       nitro: this.nitro,
@@ -1394,6 +1406,8 @@ export class HyperdriveEngine {
 
     this.mode = 'PLAYING';
     this.frameTimes.reset();
+    this.frameHudSnapshot = this.frameTimes.snapshot();
+    this.lastHudFrameTimeRefresh = 0;
     this.score = 0;
     this.distance = 0;
     this.threatLevel = 1;

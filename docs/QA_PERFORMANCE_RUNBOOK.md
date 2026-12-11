@@ -18,3 +18,6 @@ Use the workflow_dispatch button on the GitHub Actions workflow to rerun the job
 
 ## Browser graphics-context recovery
 The mobile browser smoke workflow runs `scripts/webgl-recovery.mjs`: synthetic loss via `WEBGL_lose_context`, verifying the paused-state banner, restoration, resume and forward progress. The test requires Chromium's extension and fails rather than silently skipping if unsupported. Its artifact `webgl-recovery-qa` contains the outcome. Real GPU resets still require hardware validation.
+
+## On-device frame pacing overlay
+Open the running game on an Android/iPhone browser with `?debugFps=1`. During flight, the HUD displays FPS and the p95 **frame interval** in milliseconds; p99 is shown on wider screens. Values are from a fixed 180-frame sliding window and refresh twice per second, not after every render. This is frame pacing including browser scheduling, NOT GPU-only rendering time. Compare stable workloads on the same device and quality preset; collect thermal/memory readings separately.
