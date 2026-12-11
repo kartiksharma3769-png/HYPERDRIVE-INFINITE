@@ -6,6 +6,8 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 
 ## Delivered code changes
 
+- **Installable mobile web foundation:** Portrait web manifest, placeholder original vector icon and production-scoped offline app-shell service worker (API/data never cached). Store-ready raster artwork and actual device installation checks remain pending.
+
 - **Sector-aware original audio:** Five synthesized sector-specific pitch signatures, warp arrival SFX and in-game transition feedback on resolved biome change. No unlicensed music assets.
 
 - **Accessible portrait UI:** Pause/Settings/GameOver dialogs now have semantic names, initial keyboard focus and screen-reader state for selectable controls; reduced-motion styles and a browser keyboard smoke test added.
