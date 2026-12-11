@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/browser-smoke.yml
       - scripts/browser-smoke.mjs
+      - scripts/webgl-recovery.mjs
       - 'src/**'
       - 'tests/**'
       - 'package.json'
@@ -43,6 +44,8 @@ jobs:
           exit 1
       - name: Test portrait game launch, pause and resume
         run: node scripts/browser-smoke.mjs
+      - name: Test WebGL context loss, restoration and resumed flight
+        run: node scripts/webgl-recovery.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -50,3 +53,10 @@ jobs:
           path: artifacts/*.png
           if-no-files-found: ignore
           retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: webgl-recovery-qa
+          path: artifacts/webgl-recovery-report.json
+          if-no-files-found: ignore
+          retention-days: 14

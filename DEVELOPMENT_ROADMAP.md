@@ -17,7 +17,7 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 - **Inactive-input safety:** Keyboard, gyro and touch callbacks are rejected outside active flight, with finite/clamped analog steering; regression tests added.
 - **Mobile input correctness:** Pointer ownership for steering controls and captured nitro pointer; input reset on pause/restart/background tab/renderer context loss. Requires real touchscreen verification.
 - **Mobile layout:** Compact joystick and action-button sizing for narrow portrait viewports.
-- **QA baseline:** GitHub Actions for TypeScript checking, regression tests and Vite production build.
+- **QA baseline:** GitHub Actions for TypeScript checking, regression tests and Vite production build; Chromium smoke now includes synthetic WebGL context-loss/restore, paused-state UI and resumed gameplay validation.
 - **Extended QA:** Headless Chromium 135-second natural Zen-flight soak, repeated restarts, read-only WebGL/FPS telemetry, and six synthetic 1,000m Dynamic Warp boundaries exercised across LOW/HIGH/ULTRA presets. Report distinguishes real elapsed gameplay from synthetic distance jumps. Automated tests cannot substitute real-device thermal/GPU profiling.
 - **Native packaging (in progress):** Capacitor configuration and Android debug APK workflow; generated builds are not signed store releases.
 
@@ -28,7 +28,7 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 - Validate all keyboard, joystick, slide and gyro actions on actual devices.
 - Run 30-minute real-device sessions across low/mid/high-end Android/iOS hardware, measure thermal throttling, battery drain, GPU memory and FPS degradation; browser-soak scenarios are not device benchmarks.
 - Harden all local economy transactions against conflicting updates and test save migrations.
-- Add browser-based smoke tests and WebGL recovery tests.
+- Expand browser-based smoke and WebGL recovery tests to real Android WebView, mobile Safari, browser background/foreground and repeated GPU-reset sequences.
 
 ### P1 — Game feel and variety
 - Tune difficulty pacing using actual playtest results, not only static formulas.

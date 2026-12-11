@@ -15,3 +15,6 @@ Use the workflow_dispatch button on the GitHub Actions workflow to rerun the job
 - Repeat on iOS hardware with Safari/WebKit; measure thermal and power behavior.
 - Confirm no user-profile corruption or reward duplication after crash/restart, and no progressively growing GPU resource counts.
 - Production release gate: required real-device results and signed AAB/IPA; a green emulator/browser CI run is insufficient.
+
+## Browser graphics-context recovery
+The mobile browser smoke workflow runs `scripts/webgl-recovery.mjs`: synthetic loss via `WEBGL_lose_context`, verifying the paused-state banner, restoration, resume and forward progress. The test requires Chromium's extension and fails rather than silently skipping if unsupported. Its artifact `webgl-recovery-qa` contains the outcome. Real GPU resets still require hardware validation.
