@@ -1,6 +1,7 @@
 import React from 'react';
 import { Dices, Gift, Play, Smartphone, Zap } from 'lucide-react';
 import type { PlayerProfile } from '../types/game';
+import { MYSTERY_POD_COST, MYSTERY_POD_DROPS } from '../utils/rewards';
 
 interface MobileSupplyViewProps {
   profile: PlayerProfile;
@@ -21,6 +22,7 @@ export const MobileSupplyView: React.FC<MobileSupplyViewProps> = ({
 }) => {
   const currentDay = Math.floor(Date.now() / (1000 * 60 * 60 * 24));
   const dailyClaimedToday = profile.lastDailyClaim === currentDay;
+  const canAffordPod = Number.isFinite(profile.credits) && profile.credits >= MYSTERY_POD_COST;
 
   return (
     <div className="flex-1 flex flex-col min-h-0 px-2 pb-2 pointer-events-auto max-w-2xl w-full mx-auto sheet-enter">
@@ -110,16 +112,29 @@ export const MobileSupplyView: React.FC<MobileSupplyViewProps> = ({
                 >
                   {lastMysteryResult
                     ? `LAST DROP: ${lastMysteryResult}`
-                    : 'Roll for ₡ 950 to ₡ 5,000 Quantum Jackpot!'}
+                    : 'Spend ₡ 500 for a chance to win ₡ 250 to ₡ 2,500.'}
+                </div>
+                <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[10px] text-purple-100/85" aria-label="Mystery pod reward odds">
+                  <span className="font-bold">REWARD ODDS:</span>
+                  {MYSTERY_POD_DROPS.map((drop) => (
+                    <span key={drop.tier}>
+                      {drop.tier} {drop.oddsPercent}%: ₡{drop.rewardCredits.toLocaleString()}
+                    </span>
+                  ))}
                 </div>
               </div>
             </div>
             <button
               type="button"
               onClick={onOpenMysteryPod}
-              className="min-h-[44px] w-full sm:w-auto px-4 rounded-xl bg-gradient-to-r from-purple-400 to-cyan-400 text-slate-950 font-orbitron text-xs font-black uppercase tracking-wider shrink-0 active:scale-95 transition cursor-pointer"
+              disabled={!canAffordPod}
+              className={`min-h-[44px] w-full sm:w-auto px-4 rounded-xl font-orbitron text-xs font-black uppercase tracking-wider shrink-0 transition ${
+                canAffordPod
+                  ? 'bg-gradient-to-r from-purple-400 to-cyan-400 text-slate-950 active:scale-95 cursor-pointer'
+                  : 'bg-slate-700/80 text-slate-300 opacity-75 cursor-not-allowed'
+              }`}
             >
-              OPEN (₡ 500)
+              {canAffordPod ? `OPEN (₡ ${MYSTERY_POD_COST.toLocaleString()})` : `NEED ₡ ${MYSTERY_POD_COST.toLocaleString()}`}
             </button>
           </div>
 

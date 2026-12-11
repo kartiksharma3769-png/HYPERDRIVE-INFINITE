@@ -32,7 +32,12 @@ import type {
   ShipId,
   UpgradeId,
 } from './types/game';
-import { claimStarterGrant, STARTER_GRANT_CREDITS } from './utils/rewards';
+import {
+  claimStarterGrant,
+  MYSTERY_POD_COST,
+  purchaseMysteryPod,
+  STARTER_GRANT_CREDITS,
+} from './utils/rewards';
 import { loadProfile, saveProfile, triggerHaptic } from './utils/storage';
 
 const INITIAL_TELEMETRY: HudTelemetry = {
@@ -514,27 +519,25 @@ export default function App() {
   };
 
   const handleOpenMysteryPod = () => {
-    soundRef.current?.init();
-    if (profile.credits < 500) {
-      showToast('NEED ₡ 500 — EARN MORE CREDITS IN FLIGHT!');
+    // Read and update the latest profile synchronously so rapid taps cannot overspend.
+    const result = purchaseMysteryPod(profileRef.current, Math.random());
+    if (!result) {
+      showToast(`NEED ₡ ${MYSTERY_POD_COST.toLocaleString()} — EARN MORE CREDITS IN FLIGHT!`);
       return;
     }
-    const roll = Math.random();
-    let prize = 950;
-    let rewardText = 'SUPPLY POD OPENED: +₡ 950 CREDITS!';
-    if (roll < 0.18) {
-      prize = 5000;
-      rewardText = 'JACKPOT! +₡ 5,000 QUANTUM CORE!';
-    } else if (roll < 0.5) {
-      prize = 1800;
-      rewardText = 'RARE DROP! +₡ 1,800 CREDITS!';
-    }
-    commitProfile((prev) => ({
-      ...prev,
-      credits: prev.credits - 500 + prize,
-    }));
+
+    profileRef.current = result.profile;
+    saveProfile(result.profile);
+    engineRef.current?.updateProfile(result.profile);
+    setProfile(result.profile);
+
+    soundRef.current?.init();
     soundRef.current?.playPickup('portal');
-    triggerHaptic(profile.haptics, [20, 30, 20]);
+    triggerHaptic(result.profile.haptics, [20, 30, 20]);
+    const net = result.netCredits >= 0
+      ? `NET +₡ ${result.netCredits.toLocaleString()}`
+      : `NET -₡ ${Math.abs(result.netCredits).toLocaleString()}`;
+    const rewardText = `${result.drop.tier} DROP: ₡ ${result.drop.rewardCredits.toLocaleString()} PAYOUT (${net})`;
     setLastMysteryResult(rewardText);
     showToast(rewardText);
   };
