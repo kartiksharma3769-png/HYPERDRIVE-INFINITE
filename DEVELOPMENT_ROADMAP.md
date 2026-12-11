@@ -6,6 +6,8 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 
 ## Delivered code changes
 
+- **Visual environment depth (instanced):** Five biome-specific volumetric-feeling 3D backdrops now use two batched InstancedMesh layers each, bounded quality-specific instance counts, and explicit GPU disposal between sectors. Physics lanes remain clear; visual approval on phones outstanding.
+
 - **Contract persistence bug fix:** Partial mission progress now saves to localStorage on every advancement; pure immutable transaction tests prevent invalid or repeated completion rewards.
 
 - **Offline backups:** Versioned profile JSON export/import from settings, size validation, allowlisted IDs, bounded numeric values and confirmation before overwrite. Not cloud sync.

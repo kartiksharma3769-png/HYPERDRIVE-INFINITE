@@ -34,6 +34,7 @@ import { getTiltSteering } from './gyroMath';
 import { acceptsFlightInput, clampAnalogSteer } from './inputGuard';
 import { getSectorMechanics } from './sectorMechanics';
 import { getSectorPropPose } from './sectorVisuals';
+import { applyAtmosphereQuality, buildSectorAtmosphere } from './sectorAtmosphere';
 import { createSeededRandom, generateLocalRunSeed, getDevRunSeed } from './seededRandom';
 import { disposeSceneResources } from './sceneDisposal';
 import {
@@ -121,6 +122,7 @@ export class HyperdriveEngine {
   private archMat: THREE.MeshBasicMaterial;
   private envArches: THREE.Mesh[] = [];
   private biomeProps = new THREE.Group();
+  private atmosphere = new THREE.Group();
   private activePropSector: string | null = null;
   private dysonCore: THREE.Mesh;
   private dysonRing: THREE.Mesh;
@@ -358,6 +360,7 @@ export class HyperdriveEngine {
     this.scene.add(dysonGroup);
     // Unique, recycled sector-specific structures are added on first render.
     this.scene.add(this.biomeProps);
+    this.scene.add(this.atmosphere);
 
     const starCount = 700;
     const starPositions = new Float32Array(starCount * 3);
@@ -964,12 +967,20 @@ export class HyperdriveEngine {
     for (const material of materials) material.dispose();
   }
 
+  private clearAtmosphere(): void {
+    disposeSceneResources(this.atmosphere);
+    this.atmosphere.clear();
+  }
+
   /**
    * Map-specific 3D set dressing. Geometries are shared per sector and deliberately
    * bounded (20 draw objects) so gameplay remains accessible to mobile GPUs.
    */
   private rebuildBiomeProps(map: MapSpec): void {
     this.clearBiomeProps();
+    this.clearAtmosphere();
+    this.atmosphere.add(buildSectorAtmosphere(map.id, map.accentColor));
+    applyAtmosphereQuality(this.atmosphere, this.quality);
     this.activePropSector = map.id;
 
     let geometry: THREE.BufferGeometry;
@@ -1425,6 +1436,7 @@ export class HyperdriveEngine {
     this.biomeProps.children.forEach((prop, index) => {
       prop.visible = index < environmentPropBudget(q);
     });
+    applyAtmosphereQuality(this.atmosphere, q);
     const dpr = window.devicePixelRatio || 1;
     if (this.isSoftwareGl) {
       this.renderer.setPixelRatio(1);
@@ -1654,6 +1666,7 @@ export class HyperdriveEngine {
 
     this.clearWorldEntities();
     this.clearBiomeProps();
+    this.clearAtmosphere();
     disposeShipGeometries(this.shipMeshGroup);
     // Covers static hangar, runway, arches, rails, shield, star geometry
     // and materials. The scene contains no obstacle or ship mesh at this point.
