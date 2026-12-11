@@ -8,6 +8,8 @@ interface SettingsModalProps {
   onClose: () => void;
   onSelectControlScheme: (scheme: ControlScheme) => void;
   onChangeSensitivity: (sens: number) => void;
+  onChangeMusicVolume: (volume: number) => void;
+  onChangeSfxVolume: (volume: number) => void;
   onToggleHaptics: () => void;
   onToggleNitroMode: () => void;
   onToggleTouchHud: () => void;
@@ -23,6 +25,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   onSelectControlScheme,
   onChangeSensitivity,
+  onChangeMusicVolume,
+  onChangeSfxVolume,
   onToggleHaptics,
   onToggleNitroMode,
   onToggleTouchHud,
@@ -153,6 +157,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             onChange={(e) => onChangeSensitivity(Number(e.target.value) / 100)}
             className="w-full accent-cyan-400 cursor-pointer"
           />
+        </div>
+
+        <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 space-y-3">
+          <div className="font-orbitron text-[11px] font-bold text-cyan-200">AUDIO MIXER</div>
+          <label htmlFor="music-volume" className="flex justify-between text-xs text-slate-300">
+            <span>Music</span><span>{Math.round(profile.musicVolume * 100)}%</span>
+          </label>
+          <input id="music-volume" type="range" min={0} max={100}
+            value={Math.round(profile.musicVolume * 100)}
+            onChange={event => onChangeMusicVolume(Number(event.target.value) / 100)}
+            className="w-full accent-cyan-400 cursor-pointer" />
+          <label htmlFor="sfx-volume" className="flex justify-between text-xs text-slate-300">
+            <span>Effects &amp; Engine</span><span>{Math.round(profile.sfxVolume * 100)}%</span>
+          </label>
+          <input id="sfx-volume" type="range" min={0} max={100}
+            value={Math.round(profile.sfxVolume * 100)}
+            onChange={event => onChangeSfxVolume(Number(event.target.value) / 100)}
+            className="w-full accent-amber-400 cursor-pointer" />
         </div>
 
         {/* 3. Mobile Toggles */}

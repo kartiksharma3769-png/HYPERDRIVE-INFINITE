@@ -15,7 +15,7 @@ const base = (): PlayerProfile => ({
     { type: 'cores', title: 'CORES', target: 10, reward: 420, progress: 2 },
     { type: 'ability', title: 'ABILITIES', target: 2, reward: 400, progress: 0 },
   ],
-  controlScheme: 'JOYSTICK', sensitivity: 1, haptics: true,
+  controlScheme: 'JOYSTICK', sensitivity: 1, musicVolume: 0.8, sfxVolume: 0.85, haptics: true,
   nitroToggleMode: false, showTouchHud: true, claimedAchievements: [],
   lastDailyClaim: 0, starterGrantClaimed: false, tutorialCompleted: false,
 });

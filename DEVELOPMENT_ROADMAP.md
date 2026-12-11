@@ -16,6 +16,7 @@ This document tracks implementation honestly. Passing a TypeScript check or a Vi
 - **Gameplay:** Eight progressive difficulty tiers, mine and drone hazards, threat-level telemetry and HUD. Planned corridor-safe single/twin/mixed obstacle formations with a recovery row after double blockades; moving crushers constrained to preserve the advertised clear lane.
 - **Sector mechanics (first pass):** Foundry changes hazard density; Glacier changes handling/nitro recovery; Corona modifies speed and nitro heat; Void increases speed/density. Dynamic Warp inherits the resolved active biome. Requires device balancing.
 - **Environment (first art pass):** Distinct 3D scenery for cyber, foundry, glacier, corona, and void zones, with disposal on sector changes. Still procedural geometry rather than professional assets.
+- **Audio mixing:** Persistent separate music and SFX/engine volumes, adjustable in Settings, with smooth mute ramps.
 - **Audio (first audio pass):** Original synthesized lobby/flight soundtrack and mode-aware playback with cleanup. Final cinematic music mix not yet provided.
 - **Training:** Interactive onboarding for steering, jumping, boosting and tactical ability, with saved completion and skip.
 - **Low-end optimization:** Quality-specific visible prop/star budgets; on hardware WebGL, persistent sub-28 FPS triggers stepwise HIGH/ULTRA downgrades with warmup/cooldown and explicit user quality override respected. This is not a real-device FPS claim.

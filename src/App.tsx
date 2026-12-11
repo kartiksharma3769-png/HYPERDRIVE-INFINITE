@@ -270,6 +270,11 @@ export default function App() {
     };
   }, [commitProfile, pushCallout]);
 
+  // Apply saved volume levels even when audio has not yet been unlocked.
+  useEffect(() => {
+    soundRef.current?.setMix(profile.musicVolume, profile.sfxVolume);
+  }, [profile.musicVolume, profile.sfxVolume]);
+
   // Music follows active game state; browser audio is initialized only after a user gesture.
   useEffect(() => {
     const mode = telemetry.mode === 'PLAYING' ? 'FLIGHT' : telemetry.mode;
@@ -710,6 +715,14 @@ export default function App() {
     triggerHaptic(profile.haptics, 12);
   };
 
+  const handleMusicVolume = (volume: number) => {
+    commitProfile(prev => ({ ...prev, musicVolume: volume }));
+  };
+
+  const handleSfxVolume = (volume: number) => {
+    commitProfile(prev => ({ ...prev, sfxVolume: volume }));
+  };
+
   const handleChangeSensitivity = (sens: number) => {
     const clamped = Math.max(0.5, Math.min(1.8, sens));
     commitProfile((prev) => ({ ...prev, sensitivity: clamped }));
@@ -907,6 +920,8 @@ export default function App() {
         onToggleNitroMode={handleToggleNitroMode}
         onToggleTouchHud={handleToggleTouchHud}
         onRequestGyroPermission={handleRequestGyroPermission}
+        onChangeMusicVolume={handleMusicVolume}
+        onChangeSfxVolume={handleSfxVolume}
         onExportSave={handleExportSave}
         onImportSave={handleImportSave}
         onSaveAndApply={() => {

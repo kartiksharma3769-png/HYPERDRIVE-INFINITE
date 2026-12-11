@@ -58,6 +58,10 @@ export function normalizeProfileObject(raw: unknown, defaults: PlayerProfile): P
       ? raw.controlScheme as PlayerProfile['controlScheme'] : defaults.controlScheme,
     sensitivity: typeof raw.sensitivity === 'number' && Number.isFinite(raw.sensitivity)
       ? Math.max(0.5, Math.min(1.8, raw.sensitivity)) : defaults.sensitivity,
+    musicVolume: typeof raw.musicVolume === 'number' && Number.isFinite(raw.musicVolume)
+      ? Math.max(0, Math.min(1, raw.musicVolume)) : defaults.musicVolume,
+    sfxVolume: typeof raw.sfxVolume === 'number' && Number.isFinite(raw.sfxVolume)
+      ? Math.max(0, Math.min(1, raw.sfxVolume)) : defaults.sfxVolume,
     haptics: typeof raw.haptics === 'boolean' ? raw.haptics : defaults.haptics,
     nitroToggleMode: typeof raw.nitroToggleMode === 'boolean' ? raw.nitroToggleMode : defaults.nitroToggleMode,
     showTouchHud: typeof raw.showTouchHud === 'boolean' ? raw.showTouchHud : defaults.showTouchHud,

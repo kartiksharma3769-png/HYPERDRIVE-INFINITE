@@ -1,3 +1,5 @@
+import { clampAudioLevel, musicGainForLevel } from './audioMix';
+
 export type SoundtrackMode = 'MENU' | 'FLIGHT' | 'PAUSED' | 'GAMEOVER';
 
 /** Original synthesized music, without licensed samples or tracks. */
@@ -16,6 +18,9 @@ export class CyberSoundEngine {
   private engineGain: GainNode | null = null;
   private subGain: GainNode | null = null;
   private soundtrackGain: GainNode | null = null;
+  private effectsBus: GainNode | null = null;
+  private musicLevel = 0.8;
+  private effectsLevel = 0.85;
   private soundtrackInterval: number | null = null;
   private soundtrackMode: SoundtrackMode = 'MENU';
   private soundtrackStep = 0;
@@ -34,6 +39,10 @@ export class CyberSoundEngine {
     if (!AudioCtx) return;
 
     this.ctx = new AudioCtx();
+
+    this.effectsBus = this.ctx.createGain();
+    this.effectsBus.gain.value = this.muted ? 0 : this.effectsLevel;
+    this.effectsBus.connect(this.ctx.destination);
 
     this.engineOsc = this.ctx.createOscillator();
     this.subOsc = this.ctx.createOscillator();
@@ -56,14 +65,14 @@ export class CyberSoundEngine {
     this.subOsc.connect(filter);
     filter.connect(this.engineGain);
     filter.connect(this.subGain);
-    this.engineGain.connect(this.ctx.destination);
-    this.subGain.connect(this.ctx.destination);
+    this.engineGain.connect(this.effectsBus);
+    this.subGain.connect(this.effectsBus);
 
     this.engineOsc.start();
     this.subOsc.start();
 
     this.soundtrackGain = this.ctx.createGain();
-    this.soundtrackGain.gain.value = this.muted ? 0 : 0.3;
+    this.soundtrackGain.gain.value = this.muted ? 0 : musicGainForLevel(this.musicLevel);
     this.soundtrackGain.connect(this.ctx.destination);
     this.setMusicMode(this.soundtrackMode);
   }
@@ -74,14 +83,23 @@ export class CyberSoundEngine {
 
   toggleMute(): boolean {
     this.muted = !this.muted;
-    if (this.muted && this.engineGain && this.subGain && this.ctx) {
-      this.engineGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05);
-      this.subGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05);
-    }
-    if (this.soundtrackGain && this.ctx) {
-      this.soundtrackGain.gain.setTargetAtTime(this.muted ? 0 : 0.3, this.ctx.currentTime, 0.06);
-    }
+    this.updateMixGains();
     return this.muted;
+  }
+
+  setMix(musicLevel: number, effectsLevel: number): void {
+    this.musicLevel = clampAudioLevel(musicLevel);
+    this.effectsLevel = clampAudioLevel(effectsLevel);
+    this.updateMixGains();
+  }
+
+  private updateMixGains(): void {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    this.soundtrackGain?.gain.setTargetAtTime(
+      this.muted ? 0 : musicGainForLevel(this.musicLevel), now, 0.05,
+    );
+    this.effectsBus?.gain.setTargetAtTime(this.muted ? 0 : this.effectsLevel, now, 0.05);
   }
 
   /** Start/switch only after a browser user gesture unlocks the AudioContext. */
@@ -166,7 +184,7 @@ export class CyberSoundEngine {
     gain.gain.setValueAtTime(0.14, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.effectsBus!);
     this.playOneShot(osc, gain, now, 0.25);
   }
 
@@ -183,7 +201,7 @@ export class CyberSoundEngine {
     gain.gain.setValueAtTime(0.15, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.effectsBus!);
     this.playOneShot(osc, gain, now, 0.26);
   }
 
@@ -199,7 +217,7 @@ export class CyberSoundEngine {
     gain.gain.setValueAtTime(0.1, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.effectsBus!);
     this.playOneShot(osc, gain, now, 0.17);
   }
 
@@ -214,7 +232,7 @@ export class CyberSoundEngine {
     gain.gain.setValueAtTime(0.18, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.effectsBus!);
     this.playOneShot(osc, gain, now, 0.4);
   }
 
@@ -229,7 +247,7 @@ export class CyberSoundEngine {
     gain.gain.setValueAtTime(0.2, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.effectsBus!);
     this.playOneShot(osc, gain, now, 0.36);
   }
 
@@ -244,7 +262,7 @@ export class CyberSoundEngine {
     gain.gain.setValueAtTime(0.28, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.effectsBus!);
     this.playOneShot(osc, gain, now, 0.6);
   }
 
@@ -261,6 +279,8 @@ export class CyberSoundEngine {
       // Ignore cleanup errors
     }
     this.soundtrackGain?.disconnect();
+    this.effectsBus?.disconnect();
+    this.effectsBus = null;
     this.soundtrackGain = null;
     this.ctx = null;
   }

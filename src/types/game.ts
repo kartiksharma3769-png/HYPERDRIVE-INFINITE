@@ -95,6 +95,8 @@ export interface PlayerProfile {
   contracts: ContractItem[];
   controlScheme: ControlScheme;
   sensitivity: number;
+  musicVolume: number;
+  sfxVolume: number;
   haptics: boolean;
   nitroToggleMode: boolean;
   showTouchHud: boolean;

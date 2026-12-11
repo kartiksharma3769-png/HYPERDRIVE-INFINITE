@@ -28,6 +28,8 @@ export function createDefaultProfile(): PlayerProfile {
     contracts: [createContract(0), createContract(1), createContract(2)],
     controlScheme: 'JOYSTICK',
     sensitivity: 1.0,
+    musicVolume: 0.8,
+    sfxVolume: 0.85,
     haptics: true,
     nitroToggleMode: false,
     showTouchHud: true,
